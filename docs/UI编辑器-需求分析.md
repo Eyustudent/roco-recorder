@@ -855,7 +855,7 @@ E6 交付“区块级自由画布”的可视化编辑：左侧列出七张卡�
 ### 19.4 验证结果（Debug）
 
 - 构建：0 警告 0 错误。
-- `--compendiumtest`：466 物种、10 行虚拟化、初始页 `list`、火属性筛选 52、关键字“迪莫”筛选 1；选中后详情标题迪莫、53 技能/5 形态、圣光 53/5、进化火神。
+- `--compendiumtest`：466 物种、10 行虚拟化、初始页 `list`、火属性筛选 52、关键字“迪莫”筛选 1、列表首行选中后 `clickPage=detail`；选中后详情标题迪莫、53 技能/5 形态、圣光 53/5、进化火神。
 - `--studiolayouttest`：`moved=400,8,480,700`、越界 `0,8,320,700`、撤销一致、`listPage=list`、`listRect=0,0,846,688,z0`、`detailPage=detail`、`undoDepth=1`。
 - `--themetest/--layouttest`：1100 详情 6 卡、980 flow 6 卡。
 - 截图：`artifacts/t12/two-page-list.png`、`two-page-detail.png`、`studio-layout-list.png`、`studio-layout-detail.png`。

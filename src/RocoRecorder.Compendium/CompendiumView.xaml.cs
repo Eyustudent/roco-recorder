@@ -124,6 +124,14 @@ public partial class CompendiumView : UserControl
         return _filteredRows.Count;
     }
 
+    public string ClickFirstRowForTest()
+    {
+        ShowPage("list");
+        SpiritList.SelectedIndex = -1;
+        SpiritList.SelectedIndex = 0;
+        return PageModeForTest;
+    }
+
     /// <summary>供 --compendiumtest 按 id 选中并返回当前详情标题。</summary>
     public string SelectSpiritForTest(string id)
     {

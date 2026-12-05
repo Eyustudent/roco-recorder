@@ -1052,6 +1052,7 @@ public partial class App : Application
                 var fireCount = main.CompendiumFilterCountForTest("", "火");
                 var keywordCount = main.CompendiumFilterCountForTest("迪莫", "全部属性");
                 main.CompendiumFilterCountForTest("", "全部属性");
+                var clickPage = main.CompendiumClickFirstRowForTest();
                 var defaultTitle = main.CompendiumSelectForTest("spirit-1");
                 var defaultSkills = main.CompendiumSkillCountForTest;
                 var defaultFirstSkill = main.CompendiumFirstSkillForTest;
@@ -1074,6 +1075,7 @@ public partial class App : Application
                          && initialPage == "list"
                          && fireCount > 0 && fireCount < species
                          && keywordCount == 1
+                         && clickPage == "detail"
                          && defaultTitle == "迪莫"
                          && defaultSkills > 0
                          && defaultVariants >= 5
@@ -1090,6 +1092,7 @@ public partial class App : Application
                 result["initialPage"] = initialPage;
                 result["fireFilterCount"] = fireCount;
                 result["keywordFilterCount"] = keywordCount;
+                result["clickPage"] = clickPage;
                 result["defaultTitle"] = defaultTitle;
                 result["defaultSkills"] = defaultSkills;
                 result["defaultFirstSkill"] = defaultFirstSkill;

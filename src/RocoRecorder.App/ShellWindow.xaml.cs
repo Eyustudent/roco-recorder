@@ -266,6 +266,8 @@ public partial class ShellWindow : Window
     public int CompendiumFilterCountForTest(string keyword, string type) =>
         Compendium.FilterCountForTest(keyword, type);
 
+    public string CompendiumClickFirstRowForTest() => Compendium.ClickFirstRowForTest();
+
     public string CompendiumShowSpiritForTest(string id) => Compendium.ShowSpiritForTest(id);
 
     public string CompendiumMoveSpeciesForTest(int delta) => Compendium.MoveSpeciesForTest(delta);
