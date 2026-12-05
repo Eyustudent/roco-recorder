@@ -17,6 +17,12 @@ public sealed class IconPathConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 
+    public static void ClearCache()
+    {
+        SmallCache.Clear();
+        LargeCache.Clear();
+    }
+
     public static BitmapImage? Load(string? path, int decodeWidth)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))

@@ -79,7 +79,6 @@ public partial class SkillLibraryWindow : Window
         TypeBox.Text = skill.Type ?? "";
         PowerBox.Text = skill.Power?.ToString() ?? "";
         CostBox.Text = skill.Cost?.ToString() ?? "";
-        AccuracyBox.Text = skill.Accuracy?.ToString() ?? "";
         TargetBox.Text = skill.Target ?? "";
         TextBox2.Text = skill.Text ?? "";
         TagsBox.Text = skill.TagsText;
@@ -100,8 +99,7 @@ public partial class SkillLibraryWindow : Window
         }
 
         if (!TryOptionalInt(PowerBox, "威力", 0, 999, out var power) ||
-            !TryOptionalInt(CostBox, "消耗", 0, 99, out var cost) ||
-            !TryOptionalInt(AccuracyBox, "命中", 0, 999, out var accuracy))
+            !TryOptionalInt(CostBox, "消耗", 0, 99, out var cost))
         {
             return;
         }
@@ -111,7 +109,6 @@ public partial class SkillLibraryWindow : Window
         _selected.Type = TypeBox.Text;
         _selected.Power = power;
         _selected.Cost = cost;
-        _selected.Accuracy = accuracy;
         _selected.Target = TargetBox.Text;
         _selected.Text = TextBox2.Text;
         _selected.TagsText = TagsBox.Text;

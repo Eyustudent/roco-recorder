@@ -399,7 +399,6 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="1.4*" />
                                 <ColumnDefinition Width="0.9*" />
                             </Grid.ColumnDefinitions>
@@ -408,9 +407,8 @@
                             <TextBlock Grid.Column="2" Text="类别" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
                             <TextBlock Grid.Column="3" Text="威力" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
                             <TextBlock Grid.Column="4" Text="耗能" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                            <TextBlock Grid.Column="5" Text="命中" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                            <TextBlock Grid.Column="6" Text="方式" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                            <TextBlock Grid.Column="7" Text="等级" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="5" Text="方式" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="6" Text="等级" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
                         </Grid>
 
                         <ListView x:Name="SkillsList" Height="310"
@@ -455,7 +453,6 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="1.4*" />
                                             <ColumnDefinition Width="0.9*" />
                                         </Grid.ColumnDefinitions>
@@ -465,9 +462,8 @@
                                         <TextBlock Grid.Column="2" Text="{Binding Skill.Category, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
                                         <TextBlock Grid.Column="3" Text="{Binding Skill.Power, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
                                         <TextBlock Grid.Column="4" Text="{Binding Skill.Cost, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                        <TextBlock Grid.Column="5" Text="{Binding Skill.Accuracy, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                        <TextBlock Grid.Column="6" Text="{Binding MethodLabel}" VerticalAlignment="Center" FontSize="11.5" />
-                                        <TextBlock Grid.Column="7" Text="{Binding LevelLabel}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="5" Text="{Binding MethodLabel}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="6" Text="{Binding LevelLabel}" VerticalAlignment="Center" FontSize="11.5" />
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>

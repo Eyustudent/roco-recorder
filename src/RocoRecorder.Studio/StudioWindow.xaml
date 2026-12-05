@@ -229,7 +229,9 @@
                                 <Button Content="技能池 / 学习表…" Style="{StaticResource ToolButton}" Width="196"
                                         HorizontalAlignment="Center" Margin="0,0,0,6" Click="OnEditLearnsets" />
                                 <Button Content="技能库…" Style="{StaticResource ToolButton}" Width="196"
-                                        HorizontalAlignment="Center" Margin="0,0,0,0" Click="OnEditSkills" />
+                                        HorizontalAlignment="Center" Margin="0,0,0,6" Click="OnEditSkills" />
+                                <Button Content="图片管理…" Style="{StaticResource ToolButton}" Width="196"
+                                        HorizontalAlignment="Center" Margin="0,0,0,0" Click="OnOpenImages" />
                             </StackPanel>
                         </Border>
 

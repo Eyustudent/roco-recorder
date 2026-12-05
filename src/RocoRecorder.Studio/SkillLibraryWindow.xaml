@@ -83,7 +83,6 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Margin="0,0,8,0">
                         <TextBlock Text="属性" Style="{StaticResource Label}" />
@@ -93,13 +92,9 @@
                         <TextBlock Text="威力" Style="{StaticResource Label}" />
                         <TextBox x:Name="PowerBox" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                    <StackPanel Grid.Column="2">
                         <TextBlock Text="消耗" Style="{StaticResource Label}" />
                         <TextBox x:Name="CostBox" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="3">
-                        <TextBlock Text="命中" Style="{StaticResource Label}" />
-                        <TextBox x:Name="AccuracyBox" />
                     </StackPanel>
                 </Grid>
 

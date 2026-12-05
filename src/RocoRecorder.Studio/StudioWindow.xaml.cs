@@ -332,6 +332,24 @@ public partial class StudioWindow : Window
         Log("更新技能库");
     }
 
+    private void OnOpenImages(object sender, RoutedEventArgs e)
+    {
+        if (_draft is null || _workspace is null)
+        {
+            return;
+        }
+
+        var dataDirectory = Path.GetDirectoryName(_workspace.DataPath)!;
+        var library = new StudioImageLibrary(dataDirectory, _draft);
+        var window = new ImageLibraryWindow(library, () =>
+        {
+            IconPathConverter.ClearCache();
+            RefreshAll(_selectedId, _selectedId);
+        }) { Owner = this };
+        window.ShowDialog();
+        Log("关闭图片管理");
+    }
+
     private void OnUndo(object sender, RoutedEventArgs e)
     {
         if (_draft is null || _undo.Count == 0)

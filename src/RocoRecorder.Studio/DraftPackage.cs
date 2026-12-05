@@ -598,6 +598,13 @@ public sealed class DraftSpirit
 
     public string? Icon => AssetNode() is { } node ? DraftPackage.Str(node, "icon") : null;
 
+    public void SetIcon(string? relative)
+    {
+        var node = AssetNode() ?? new JsonObject();
+        Node["assets"] = node;
+        node["icon"] = string.IsNullOrWhiteSpace(relative) ? null : relative.Trim();
+    }
+
     public List<string> TypeList
     {
         get => Node["types"] is JsonArray array
