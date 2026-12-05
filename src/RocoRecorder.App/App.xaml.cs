@@ -1105,6 +1105,26 @@ public partial class App : Application
                 var defenseView = main.CompendiumSetTypeViewForTest("defense");
                 var defenseCells = main.CompendiumTypeMatrixCellCountForTest;
                 var attackView = main.CompendiumSetTypeViewForTest("attack");
+
+                var compareTab = main.CompendiumCompareFirstForTest(2);
+                var compareCount = main.CompendiumCompareCountForTest;
+                var compareNames = main.CompendiumCompareNamesForTest;
+                var compareColumns = main.CompendiumCompareColumnCountForTest;
+                var compareBaseline = main.CompendiumCompareBaselineForTest;
+                var compareTotal0 = main.CompendiumCompareStatForTest("种族值总和", 0);
+                var compareTotal1 = main.CompendiumCompareStatForTest("种族值总和", 1);
+                var compareCommon = main.CompendiumCompareCommonCountForTest;
+                var compareUnique0 = main.CompendiumCompareUniqueCountForTest(0);
+                var compareUnique1 = main.CompendiumCompareUniqueCountForTest(1);
+                main.CompendiumSetCompareBaselineForTest("spirit-6");
+                var compareBaselineAfter = main.CompendiumCompareBaselineForTest;
+                var compareTotalAfter = main.CompendiumCompareStatForTest("种族值总和", 1);
+                main.CompendiumCompareRemoveForTest("spirit-1");
+                var compareCountAfterRemove = main.CompendiumCompareCountForTest;
+                var compareColumnsAfterRemove = main.CompendiumCompareColumnCountForTest;
+                main.CompendiumCompareClearForTest();
+                var compareClearCount = main.CompendiumCompareCountForTest;
+
                 main.CompendiumShowTabForTest("spirits");
                 var clearedCount = main.CompendiumClearFiltersForTest();
 
@@ -1157,6 +1177,22 @@ public partial class App : Application
                          && defenseView == "defense"
                          && defenseCells == 324
                          && attackView == "attack"
+                         && compareTab == "compare"
+                         && compareCount == 2
+                         && compareNames.Contains("迪莫", StringComparison.Ordinal)
+                         && compareNames.Contains("喵喵", StringComparison.Ordinal)
+                         && compareColumns == 2
+                         && compareBaseline == "迪莫"
+                         && compareTotal0 == "582"
+                         && compareTotal1 == "370"
+                         && compareCommon > 0
+                         && compareUnique0 > 0
+                         && compareUnique1 > 0
+                         && compareBaselineAfter == "喵喵"
+                         && compareTotalAfter == "370"
+                         && compareCountAfterRemove == 1
+                         && compareColumnsAfterRemove == 0
+                         && compareClearCount == 0
                          && clearedCount == 466;
 
                 result["species"] = species;
@@ -1207,6 +1243,21 @@ public partial class App : Application
                 result["defenseView"] = defenseView;
                 result["defenseCells"] = defenseCells;
                 result["attackView"] = attackView;
+                result["compareTab"] = compareTab;
+                result["compareCount"] = compareCount;
+                result["compareNames"] = compareNames;
+                result["compareColumns"] = compareColumns;
+                result["compareBaseline"] = compareBaseline;
+                result["compareTotal0"] = compareTotal0;
+                result["compareTotal1"] = compareTotal1;
+                result["compareCommon"] = compareCommon;
+                result["compareUnique0"] = compareUnique0;
+                result["compareUnique1"] = compareUnique1;
+                result["compareBaselineAfter"] = compareBaselineAfter;
+                result["compareTotalAfter"] = compareTotalAfter;
+                result["compareCountAfterRemove"] = compareCountAfterRemove;
+                result["compareColumnsAfterRemove"] = compareColumnsAfterRemove;
+                result["compareClearCount"] = compareClearCount;
                 result["clearedCount"] = clearedCount;
                 result["ok"] = ok;
                 code = ok ? 0 : 1;
@@ -1443,6 +1494,25 @@ public partial class App : Application
                     if (typeViewArg is not null)
                     {
                         window.CompendiumSetTypeViewForTest(typeViewArg[9..]);
+                        await Task.Delay(400);
+                    }
+
+                    if (args.Contains("compare:1"))
+                    {
+                        window.CompendiumCompareFirstForTest(2);
+                        await Task.Delay(500);
+                    }
+
+                    if (args.Contains("compare4:1"))
+                    {
+                        window.CompendiumCompareSpiritsForTest(["spirit-1", "spirit-11", "spirit-15", "spirit-6"]);
+                        await Task.Delay(500);
+                    }
+
+                    if (args.Contains("checked:1"))
+                    {
+                        window.CompendiumCompareFirstForTest(2);
+                        window.CompendiumShowTabForTest("spirits");
                         await Task.Delay(400);
                     }
                 }

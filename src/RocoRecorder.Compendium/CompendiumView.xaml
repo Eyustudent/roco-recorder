@@ -180,6 +180,36 @@
             </Setter>
         </Style>
 
+        <Style x:Key="CompareCheck" TargetType="CheckBox">
+            <Setter Property="Width" Value="17" />
+            <Setter Property="Height" Value="17" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTip" Value="加入对比（最多 4 只）" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Box" Width="17" Height="17" CornerRadius="4"
+                                Background="#1A1A1A" BorderBrush="#3A3A3A" BorderThickness="1">
+                            <TextBlock x:Name="Mark" Text="✓" FontSize="11" FontWeight="Bold"
+                                       Foreground="#FFFFFF" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="#3E6B45" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#6FAF7A" />
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#6FAF7A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="DarkChipButton" TargetType="Button">
             <Setter Property="Background" Value="#242424" />
             <Setter Property="Foreground" Value="#D8D8D8" />
@@ -249,6 +279,8 @@
                                         Margin="2,0,0,0" Click="OnTabClick" />
                                 <Button x:Name="TypeTab" Content="属性" Style="{StaticResource TabButton}"
                                         Margin="2,0,0,0" Click="OnTabClick" />
+                                <Button x:Name="CompareTab" Content="对比" Style="{StaticResource TabButton}"
+                                        Margin="2,0,0,0" Click="OnTabClick" />
                             </StackPanel>
                         </Grid>
 
@@ -302,12 +334,17 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Border Background="#1A1A1A" CornerRadius="6" Padding="10,7">
-                                <TextBlock Text="点击宠物进入详情；搜索、筛选与排序会保留到返回列表"
+                                <TextBlock Text="点击宠物进入详情；勾选左侧方框可加入对比（最多 4 只）"
                                            Foreground="#7E7E7E" FontSize="10.5" TextWrapping="Wrap" />
                             </Border>
-                            <Button x:Name="ClearFilterBtn" Grid.Column="1" Content="清空筛选"
-                                    Style="{StaticResource DarkChipButton}" Margin="8,0,0,0"
-                                    Click="OnClearFilterClick" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="CompareOpenBtn" Content="对比 (0/4)"
+                                        Style="{StaticResource DarkChipButton}" Margin="8,0,0,0"
+                                        Opacity="0.45" IsEnabled="False" Click="OnCompareOpenClick" />
+                                <Button x:Name="ClearFilterBtn" Content="清空筛选"
+                                        Style="{StaticResource DarkChipButton}" Margin="8,0,0,0"
+                                        Click="OnClearFilterClick" />
+                            </StackPanel>
                         </Grid>
 
                         <ListBox x:Name="SpiritList" Grid.Row="3" Margin="0,8,0,0"
@@ -351,16 +388,22 @@
                                 <DataTemplate>
                                     <Grid Height="52">
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="26" />
                                             <ColumnDefinition Width="48" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="44" Height="44" CornerRadius="8" Background="#1A1A1A"
+                                        <CheckBox x:Name="CompareCheck" Style="{StaticResource CompareCheck}"
+                                                  IsChecked="{Binding IsCompared, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                  PreviewMouseLeftButtonDown="OnCompareCheckPreview"
+                                                  Click="OnCompareCheckClick" />
+                                        <Border Grid.Column="1" Width="44" Height="44" CornerRadius="8" Background="#1A1A1A"
                                                 VerticalAlignment="Center">
                                             <Image Source="{Binding IconPath, Converter={StaticResource IconPathConverter}}"
                                                    Width="42" Height="42" Stretch="Uniform" />
                                         </Border>
-                                        <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="2" Margin="9,0,4,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" FontSize="13"
                                                        Foreground="{DynamicResource Theme.listText}"
                                                        TextTrimming="CharacterEllipsis" />
@@ -368,7 +411,7 @@
                                                        Foreground="{DynamicResource Theme.listSubText}" Margin="0,2,0,0"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Border Background="{Binding Type1Brush}" CornerRadius="3" Padding="5,1"
                                                     Margin="0,0,3,0">
                                                 <TextBlock Text="{Binding Type1}" FontSize="9.5" Foreground="White" />
@@ -658,6 +701,8 @@
                                 <Button x:Name="SkillTab2" Content="技能" Style="{StaticResource TabButton}"
                                         Tag="active" Margin="2,0,0,0" Click="OnTabClick" />
                                 <Button x:Name="TypeTab2" Content="属性" Style="{StaticResource TabButton}"
+                                        Margin="2,0,0,0" Click="OnTabClick" />
+                                <Button x:Name="CompareTab2" Content="对比" Style="{StaticResource TabButton}"
                                         Margin="2,0,0,0" Click="OnTabClick" />
                             </StackPanel>
                         </Grid>
@@ -989,6 +1034,8 @@
                                     Margin="2,0,0,0" Click="OnTabClick" />
                             <Button x:Name="TypeTab3" Content="属性" Style="{StaticResource TabButton}"
                                     Tag="active" Margin="2,0,0,0" Click="OnTabClick" />
+                            <Button x:Name="CompareTab3" Content="对比" Style="{StaticResource TabButton}"
+                                    Margin="2,0,0,0" Click="OnTabClick" />
                         </StackPanel>
                     </Grid>
 
@@ -1044,6 +1091,114 @@
                                Text="数据来源：洛克王国：世界 BiliWiki · 克制计算器（2026-12-05 抓取） · 双属性按两个单系倍率相乘（2×2 特判 3）"
                                Foreground="#737373" FontSize="10" TextWrapping="Wrap"
                                Margin="0,8,0,0" />
+                </Grid>
+            </Border>
+        </ScrollViewer>
+
+        <!-- T14.1：2–4 只精灵对比（不新建窗口） -->
+        <ScrollViewer x:Name="CompareScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBar}" />
+            </ScrollViewer.Resources>
+            <Border Background="#1A1A1A" BorderBrush="#2E2E2E" BorderThickness="1"
+                    CornerRadius="12" MinHeight="688" Margin="0">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="精灵对比" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="#E6E6E6" />
+                            <TextBlock Text="勾选 2–4 只精灵，逐项比较种族值与技能池" FontSize="10.5"
+                                       Foreground="#8A8A8A" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button x:Name="SpiritTab4" Content="精灵" Style="{StaticResource TabButton}"
+                                    Click="OnTabClick" />
+                            <Button x:Name="SkillTab4" Content="技能" Style="{StaticResource TabButton}"
+                                    Margin="2,0,0,0" Click="OnTabClick" />
+                            <Button x:Name="TypeTab4" Content="属性" Style="{StaticResource TabButton}"
+                                    Margin="2,0,0,0" Click="OnTabClick" />
+                            <Button x:Name="CompareTab4" Content="对比" Style="{StaticResource TabButton}"
+                                    Tag="active" Margin="2,0,0,0" Click="OnTabClick" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CompareSelectionText" Text="已选 0 只 · 至少 2 只才能对比"
+                                   Foreground="#8A8A8A" FontSize="10.5" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="CompareBackBtn" Content="去精灵列表"
+                                    Style="{StaticResource DarkChipButton}" Click="OnCompareGoListClick" />
+                            <Button x:Name="CompareClearBtn" Content="清空选择"
+                                    Style="{StaticResource DarkChipButton}" Margin="8,0,0,0"
+                                    Click="OnCompareClearClick" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                        <StackPanel x:Name="CompareEmptyPanel" VerticalAlignment="Center"
+                                    HorizontalAlignment="Center" MaxWidth="520">
+                            <TextBlock Text="还没有可对比的精灵" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="#E6E6E6" HorizontalAlignment="Center" />
+                            <TextBlock Text="在精灵列表勾选 2–4 只，再点「对比」；勾选不会打断当前的搜索、筛选与排序。"
+                                       Foreground="#9A9A9A" FontSize="12" TextWrapping="Wrap"
+                                       TextAlignment="Center" LineHeight="20" Margin="0,10,0,0" />
+                            <Button Content="去精灵列表勾选" Style="{StaticResource DarkChipButton}"
+                                    HorizontalAlignment="Center" Margin="0,16,0,0"
+                                    Click="OnCompareGoListClick" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="CompareContent" Visibility="Collapsed">
+                            <Border Background="#141414" CornerRadius="8" Padding="10">
+                                <Grid x:Name="CompareStatsHost" />
+                            </Border>
+
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="技能池对比" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="#E6E6E6" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CompareSkillSummaryText" Grid.Column="1"
+                                           Foreground="#8A8A8A" FontSize="10.5" VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Border Background="#141414" CornerRadius="8" Padding="10" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="共同技能" Foreground="#84D6A0" FontSize="10.5"
+                                               FontWeight="SemiBold" />
+                                    <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" Margin="0,5,0,0">
+                                        <TextBlock x:Name="CompareCommonText" Foreground="#CFCFCF" FontSize="10.5"
+                                                   TextWrapping="Wrap" LineHeight="18" />
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="各自独有技能" Foreground="#8A8A8A" FontSize="10.5"
+                                       Margin="0,10,0,6" />
+                            <UniformGrid x:Name="CompareUniqueHost" Columns="2" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Grid.Row="3" Text="对比范围：当前选中形态；技能按各形态的 learnsets 计算。"
+                               Foreground="#737373" FontSize="10" TextWrapping="Wrap"
+                               Margin="0,10,0,0" />
                 </Grid>
             </Border>
         </ScrollViewer>

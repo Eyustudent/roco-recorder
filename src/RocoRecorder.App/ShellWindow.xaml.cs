@@ -330,6 +330,32 @@ public partial class ShellWindow : Window
 
     public string CompendiumSetTypeViewForTest(string view) => Compendium.SetTypeViewForTest(view);
 
+    public string CompendiumCompareFirstForTest(int count) => Compendium.CompareFirstForTest(count);
+
+    public string CompendiumCompareSpiritsForTest(string[] ids) => Compendium.CompareSpiritsForTest(ids);
+
+    public int CompendiumCompareCountForTest => Compendium.CompareCountForTest;
+
+    public string CompendiumCompareNamesForTest => Compendium.CompareNamesForTest;
+
+    public string CompendiumCompareBaselineForTest => Compendium.CompareBaselineForTest;
+
+    public int CompendiumCompareColumnCountForTest => Compendium.CompareColumnCountForTest;
+
+    public int CompendiumCompareCommonCountForTest => Compendium.CompareCommonCountForTest;
+
+    public int CompendiumCompareUniqueCountForTest(int index) => Compendium.CompareUniqueCountForTest(index);
+
+    public string CompendiumCompareStatForTest(string label, int index) =>
+        Compendium.CompareStatForTest(label, index);
+
+    public void CompendiumSetCompareBaselineForTest(string id) =>
+        Compendium.SetCompareBaselineForTest(id);
+
+    public void CompendiumCompareRemoveForTest(string id) => Compendium.CompareRemoveForTest(id);
+
+    public void CompendiumCompareClearForTest() => Compendium.CompareClearForTest();
+
     public string CompendiumLayoutModeForTest => Compendium.LayoutModeForTest;
 
     public int CompendiumLayoutCardCountForTest => Compendium.LayoutCardCountForTest;

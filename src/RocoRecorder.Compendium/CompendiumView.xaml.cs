@@ -1,7 +1,10 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using RocoRecorder.Data;
 
 namespace RocoRecorder.Compendium;
@@ -23,6 +26,13 @@ public partial class CompendiumView : UserControl
     private string _typeView = "attack";
     private int _typeRowCount;
     private readonly Dictionary<(string Row, string Column), TextBlock> _typeCells = [];
+    private const int MaxCompareSpirits = 4;
+    private readonly List<Spirit> _compareSpirits = [];
+    private string? _compareBaselineId;
+    private bool _suppressSpiritSelection;
+    private readonly Dictionary<(string Label, int Index), string> _compareValues = [];
+    private int _compareCommonCount;
+    private readonly List<int> _compareUniqueCounts = [];
 
     private CompendiumSnapshot _snapshot = new(null, "未加载", null);
     private CompendiumCatalog? _catalog;
@@ -326,6 +336,7 @@ public partial class CompendiumView : UserControl
             PageScroll.Visibility = Visibility.Collapsed;
             SkillScroll.Visibility = Visibility.Collapsed;
             TypeScroll.Visibility = Visibility.Collapsed;
+            CompareScroll.Visibility = Visibility.Collapsed;
             CanvasHost.Visibility = Visibility.Collapsed;
             EmptyHint.Visibility = Visibility.Visible;
             EmptyStatusText.Text = _snapshot.Status +
@@ -335,6 +346,7 @@ public partial class CompendiumView : UserControl
 
         DataVersion = _snapshot.DisplayVersion;
 
+        var compareIds = _compareSpirits.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         _rows.Clear();
         foreach (var spirit in _catalog.Species)
         {
@@ -353,13 +365,21 @@ public partial class CompendiumView : UserControl
                 Type2 = types.ElementAtOrDefault(1) ?? "",
                 Type2Brush = TypePalette.Brush(types.ElementAtOrDefault(1)),
                 Type2Visibility = types.Count > 1 ? Visibility.Visible : Visibility.Collapsed,
+                IsCompared = compareIds.Contains(spirit.Id),
             });
+        }
+
+        _compareSpirits.Clear();
+        foreach (var row in _rows.Where(r => r.IsCompared))
+        {
+            _compareSpirits.Add(row.Spirit);
         }
 
         SpiritList.ItemsSource = _rows;
         CanvasHost.Visibility = Visibility.Visible;
         PageScroll.Visibility = Visibility.Visible;
         EmptyHint.Visibility = Visibility.Collapsed;
+        UpdateCompareUi();
 
         BuildTypeFilter();
         BuildSkillCatalog();
@@ -812,26 +832,36 @@ public partial class CompendiumView : UserControl
 
         var tab = element.Name.StartsWith("Skill", StringComparison.Ordinal)
             ? "skills"
-            : element.Name.StartsWith("Type", StringComparison.Ordinal) ? "types" : "spirits";
+            : element.Name.StartsWith("Type", StringComparison.Ordinal)
+                ? "types"
+                : element.Name.StartsWith("Compare", StringComparison.Ordinal) ? "compare" : "spirits";
         ShowTab(tab);
     }
 
     public void ShowTab(string tab)
     {
-        _tab = tab is "skills" or "types" ? tab : "spirits";
+        _tab = tab is "skills" or "types" or "compare" ? tab : "spirits";
         PageScroll.Visibility = _tab == "spirits" ? Visibility.Visible : Visibility.Collapsed;
         SkillScroll.Visibility = _tab == "skills" ? Visibility.Visible : Visibility.Collapsed;
         TypeScroll.Visibility = _tab == "types" ? Visibility.Visible : Visibility.Collapsed;
+        CompareScroll.Visibility = _tab == "compare" ? Visibility.Visible : Visibility.Collapsed;
 
         SetTabActive(SpiritTab, _tab == "spirits");
         SetTabActive(SpiritTab2, _tab == "spirits");
         SetTabActive(SpiritTab3, _tab == "spirits");
+        SetTabActive(SpiritTab4, _tab == "spirits");
         SetTabActive(SkillTab, _tab == "skills");
         SetTabActive(SkillTab2, _tab == "skills");
         SetTabActive(SkillTab3, _tab == "skills");
+        SetTabActive(SkillTab4, _tab == "skills");
         SetTabActive(TypeTab, _tab == "types");
         SetTabActive(TypeTab2, _tab == "types");
         SetTabActive(TypeTab3, _tab == "types");
+        SetTabActive(TypeTab4, _tab == "types");
+        SetTabActive(CompareTab, _tab == "compare");
+        SetTabActive(CompareTab2, _tab == "compare");
+        SetTabActive(CompareTab3, _tab == "compare");
+        SetTabActive(CompareTab4, _tab == "compare");
 
         if (_tab == "skills")
         {
@@ -845,6 +875,11 @@ public partial class CompendiumView : UserControl
             }
 
             TypeScroll.ScrollToTop();
+        }
+        else if (_tab == "compare")
+        {
+            BuildCompare();
+            CompareScroll.ScrollToTop();
         }
         else
         {
@@ -863,6 +898,608 @@ public partial class CompendiumView : UserControl
             button.ClearValue(FrameworkElement.TagProperty);
         }
     }
+
+    private static readonly (string Label, Func<Spirit, int> Selector)[] CompareStatRows =
+    [
+        ("种族值总和", spirit => spirit.Stats?.Total ?? 0),
+        ("体力", spirit => spirit.Stats?.Hp ?? 0),
+        ("攻击", spirit => spirit.Stats?.Atk ?? 0),
+        ("魔攻", spirit => spirit.Stats?.Spa ?? 0),
+        ("防御", spirit => spirit.Stats?.Def ?? 0),
+        ("魔抗", spirit => spirit.Stats?.Spd ?? 0),
+        ("速度", spirit => spirit.Stats?.Spe ?? 0),
+    ];
+
+    private void OnCompareCheckPreview(object sender, MouseButtonEventArgs e)
+    {
+        _suppressSpiritSelection = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => _suppressSpiritSelection = false));
+    }
+
+    private void OnCompareCheckClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: SpiritRow row } box)
+        {
+            return;
+        }
+
+        var exists = _compareSpirits.Any(spirit => spirit.Id == row.Spirit.Id);
+        if (box.IsChecked == true)
+        {
+            if (!exists)
+            {
+                if (_compareSpirits.Count >= MaxCompareSpirits)
+                {
+                    box.IsChecked = false;
+                    row.IsCompared = false;
+                    return;
+                }
+
+                _compareSpirits.Add(row.Spirit);
+            }
+        }
+        else if (exists)
+        {
+            _compareSpirits.RemoveAll(spirit => spirit.Id == row.Spirit.Id);
+        }
+
+        if (_compareSpirits.Count == 0)
+        {
+            _compareBaselineId = null;
+        }
+
+        UpdateCompareUi();
+        if (_tab == "compare")
+        {
+            BuildCompare();
+        }
+    }
+
+    private void OnCompareOpenClick(object sender, RoutedEventArgs e)
+    {
+        if (_compareSpirits.Count >= 2)
+        {
+            ShowTab("compare");
+        }
+    }
+
+    private void OnCompareGoListClick(object sender, RoutedEventArgs e)
+    {
+        ShowPage("list");
+        ShowTab("spirits");
+    }
+
+    private void OnCompareClearClick(object sender, RoutedEventArgs e)
+    {
+        ClearCompare();
+    }
+
+    private void OnCompareRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string id })
+        {
+            return;
+        }
+
+        _compareSpirits.RemoveAll(spirit => spirit.Id == id);
+        if (_compareSpirits.Count == 0)
+        {
+            _compareBaselineId = null;
+        }
+
+        SyncCompareRows();
+        UpdateCompareUi();
+        BuildCompare();
+    }
+
+    private void OnCompareBaselineClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string id } ||
+            !_compareSpirits.Any(spirit => spirit.Id == id))
+        {
+            return;
+        }
+
+        _compareBaselineId = id;
+        BuildCompare();
+    }
+
+    private void ClearCompare()
+    {
+        _compareSpirits.Clear();
+        _compareBaselineId = null;
+        foreach (var row in _rows)
+        {
+            row.IsCompared = false;
+        }
+
+        UpdateCompareUi();
+        BuildCompare();
+    }
+
+    private void SyncCompareRows()
+    {
+        var ids = _compareSpirits.Select(spirit => spirit.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in _rows)
+        {
+            row.IsCompared = ids.Contains(row.Spirit.Id);
+        }
+    }
+
+    private void UpdateCompareUi()
+    {
+        var count = _compareSpirits.Count;
+        var label = count > 0 ? $"对比 {count}" : "对比";
+        CompareTab.Content = label;
+        CompareTab2.Content = label;
+        CompareTab3.Content = label;
+        CompareTab4.Content = label;
+
+        CompareOpenBtn.Content = $"对比 ({count}/{MaxCompareSpirits})";
+        CompareOpenBtn.IsEnabled = count >= 2;
+        CompareOpenBtn.Opacity = count >= 2 ? 1 : 0.45;
+        CompareClearBtn.IsEnabled = count > 0;
+
+        CompareSelectionText.Text = count switch
+        {
+            0 => "已选 0 只 · 至少 2 只才能对比",
+            1 => $"已选 {count} 只 · 再选 1 只即可对比",
+            _ => $"已选 {count} 只 · 点「设为基准」可切换比较基准",
+        };
+    }
+
+    private void BuildCompare()
+    {
+        if (_catalog is null)
+        {
+            return;
+        }
+
+        var count = _compareSpirits.Count;
+        CompareEmptyPanel.Visibility = count >= 2 ? Visibility.Collapsed : Visibility.Visible;
+        CompareContent.Visibility = count >= 2 ? Visibility.Visible : Visibility.Collapsed;
+        CompareSelectionText.Text = count switch
+        {
+            0 => "已选 0 只 · 至少 2 只才能对比",
+            1 => $"已选 {count} 只 · 再选 1 只即可对比",
+            _ => $"已选 {count} 只 · 点「设为基准」可切换比较基准",
+        };
+
+        if (count < 2)
+        {
+            CompareStatsHost.Children.Clear();
+            CompareStatsHost.RowDefinitions.Clear();
+            CompareStatsHost.ColumnDefinitions.Clear();
+            _compareValues.Clear();
+            _compareCommonCount = 0;
+            _compareUniqueCounts.Clear();
+            CompareUniqueHost.Children.Clear();
+            CompareCommonText.Text = "";
+            CompareSkillSummaryText.Text = "";
+            return;
+        }
+
+        if (_compareBaselineId is null ||
+            !_compareSpirits.Any(spirit => spirit.Id == _compareBaselineId))
+        {
+            _compareBaselineId = _compareSpirits[0].Id;
+        }
+
+        var columns = _compareSpirits.ToList();
+        _compareValues.Clear();
+        BuildCompareStats(columns);
+        BuildCompareSkills(columns);
+    }
+
+    private void BuildCompareStats(IReadOnlyList<Spirit> spirits)
+    {
+        var host = CompareStatsHost;
+        host.Children.Clear();
+        host.RowDefinitions.Clear();
+        host.ColumnDefinitions.Clear();
+
+        host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
+        for (var i = 0; i < spirits.Count; i++)
+        {
+            host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(96) });
+        host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(46) });
+        for (var i = 0; i < CompareStatRows.Length; i++)
+        {
+            host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
+        }
+
+        host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(54) });
+
+        var corner = new Border
+        {
+            Background = HexBrush("#1D1D1D"),
+            CornerRadius = new CornerRadius(4),
+            Margin = new Thickness(1),
+            Padding = new Thickness(8, 4, 8, 4),
+            Child = new TextBlock
+            {
+                Text = "对比项",
+                Foreground = HexBrush("#8A8A8A"),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        Grid.SetRow(corner, 0);
+        Grid.SetColumn(corner, 0);
+        host.Children.Add(corner);
+
+        for (var i = 0; i < spirits.Count; i++)
+        {
+            var header = BuildCompareHeader(spirits[i]);
+            Grid.SetRow(header, 0);
+            Grid.SetColumn(header, i + 1);
+            host.Children.Add(header);
+        }
+
+        AddCompareLabel(host, 1, "属性");
+        for (var i = 0; i < spirits.Count; i++)
+        {
+            AddCompareTypes(host, 1, i + 1, spirits[i]);
+        }
+
+        for (var rowIndex = 0; rowIndex < CompareStatRows.Length; rowIndex++)
+        {
+            var (label, selector) = CompareStatRows[rowIndex];
+            AddCompareStatRow(host, rowIndex + 2, label, selector, spirits);
+        }
+
+        AddCompareLabel(host, CompareStatRows.Length + 2, "特性");
+        for (var i = 0; i < spirits.Count; i++)
+        {
+            AddCompareAbilities(host, CompareStatRows.Length + 2, i + 1, spirits[i]);
+        }
+    }
+
+    private Border BuildCompareHeader(Spirit spirit)
+    {
+        var isBaseline = spirit.Id == _compareBaselineId;
+        var stack = new StackPanel();
+
+        var top = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = new Image
+        {
+            Width = 30,
+            Height = 30,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 5, 0),
+            Source = IconPathConverter.Load(_snapshot.IconPath(spirit), 64),
+        };
+        top.Children.Add(icon);
+
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(new TextBlock
+        {
+            Text = spirit.Name,
+            Foreground = HexBrush("#F2F2F2"),
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 150,
+        });
+        names.Children.Add(new TextBlock
+        {
+            Text = $"NO.{spirit.DexNo:000} · {string.Join("/", spirit.Types ?? [])}",
+            Foreground = HexBrush("#8A8A8A"),
+            FontSize = 9,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 150,
+        });
+        top.Children.Add(names);
+        stack.Children.Add(top);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
+        if (isBaseline)
+        {
+            actions.Children.Add(new Border
+            {
+                Background = HexBrush("#2E3F2E"),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(5, 1, 5, 1),
+                Margin = new Thickness(0, 0, 4, 0),
+                Child = new TextBlock { Text = "基准", Foreground = HexBrush("#B8E0B0"), FontSize = 9 },
+            });
+        }
+        else
+        {
+            var baseline = new Button
+            {
+                Content = "设为基准",
+                Tag = spirit.Id,
+                FontSize = 9,
+                Padding = new Thickness(4, 1, 4, 1),
+                Margin = new Thickness(0, 0, 4, 0),
+                Style = (Style)FindResource("DarkChipButton"),
+            };
+            baseline.Click += OnCompareBaselineClick;
+            actions.Children.Add(baseline);
+        }
+
+        var remove = new Button
+        {
+            Content = "移除",
+            Tag = spirit.Id,
+            FontSize = 9,
+            Padding = new Thickness(4, 1, 4, 1),
+            Style = (Style)FindResource("DarkChipButton"),
+        };
+        remove.Click += OnCompareRemoveClick;
+        actions.Children.Add(remove);
+        stack.Children.Add(actions);
+
+        return new Border
+        {
+            Background = HexBrush(isBaseline ? "#203026" : "#202020"),
+            BorderBrush = HexBrush(isBaseline ? "#3E6B45" : "#2E2E2E"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Margin = new Thickness(2),
+            Padding = new Thickness(5, 4, 5, 4),
+            Child = stack,
+        };
+    }
+
+    private void AddCompareLabel(Grid host, int row, string text)
+    {
+        var border = new Border
+        {
+            Background = HexBrush("#1D1D1D"),
+            CornerRadius = new CornerRadius(4),
+            Margin = new Thickness(1),
+            Padding = new Thickness(8, 2, 8, 2),
+            Child = new TextBlock
+            {
+                Text = text,
+                Foreground = HexBrush("#A8A8A8"),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        Grid.SetRow(border, row);
+        Grid.SetColumn(border, 0);
+        host.Children.Add(border);
+    }
+
+    private void AddCompareTypes(Grid host, int row, int column, Spirit spirit)
+    {
+        var types = spirit.Types ?? [];
+        var wrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 3, 0) };
+        if (types.Count == 0)
+        {
+            wrap.Children.Add(CompareText("—", 10.5, "#8A8A8A"));
+        }
+        else
+        {
+            foreach (var type in types)
+            {
+                wrap.Children.Add(new Border
+                {
+                    Background = TypePalette.Brush(type),
+                    CornerRadius = new CornerRadius(3),
+                    Padding = new Thickness(5, 1, 5, 1),
+                    Margin = new Thickness(0, 0, 3, 0),
+                    Child = new TextBlock { Text = type, Foreground = Brushes.White, FontSize = 9.5 },
+                });
+            }
+        }
+
+        var border = new Border
+        {
+            Background = HexBrush("#1B1B1B"),
+            CornerRadius = new CornerRadius(4),
+            Margin = new Thickness(1),
+            Child = wrap,
+        };
+        Grid.SetRow(border, row);
+        Grid.SetColumn(border, column);
+        host.Children.Add(border);
+        _compareValues[("属性", column - 1)] = string.Join("/", types);
+    }
+
+    private void AddCompareStatRow(
+        Grid host,
+        int row,
+        string label,
+        Func<Spirit, int> selector,
+        IReadOnlyList<Spirit> spirits)
+    {
+        AddCompareLabel(host, row, label);
+
+        var baseline = spirits.First(spirit => spirit.Id == _compareBaselineId);
+        var baselineValue = selector(baseline);
+        var best = spirits.Max(selector);
+
+        for (var i = 0; i < spirits.Count; i++)
+        {
+            var spirit = spirits[i];
+            var value = selector(spirit);
+            var isBaseline = spirit.Id == _compareBaselineId;
+            var isBest = value == best;
+            var delta = value - baselineValue;
+
+            var stack = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            stack.Children.Add(new TextBlock
+            {
+                Text = value.ToString(),
+                Foreground = HexBrush(isBest ? "#9BE3A6" : "#E6E6E6"),
+                FontSize = 13,
+                FontWeight = isBest ? FontWeights.SemiBold : FontWeights.Normal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
+            if (!isBaseline)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = delta == 0 ? "= 基准" : delta > 0 ? $"+{delta}" : delta.ToString(),
+                    Foreground = HexBrush(delta > 0 ? "#84D6A0" : delta < 0 ? "#D69A9A" : "#8A8A8A"),
+                    FontSize = 9,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                });
+            }
+
+            var border = new Border
+            {
+                Background = HexBrush(isBest ? "#1E3024" : "#1B1B1B"),
+                BorderBrush = HexBrush(isBest ? "#35603F" : "#2A2A2A"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Margin = new Thickness(1),
+                Child = stack,
+            };
+            Grid.SetRow(border, row);
+            Grid.SetColumn(border, i + 1);
+            host.Children.Add(border);
+            _compareValues[(label, i)] = value.ToString();
+        }
+    }
+
+    private void AddCompareAbilities(Grid host, int row, int column, Spirit spirit)
+    {
+        var abilities = spirit.Abilities ?? [];
+        var text = abilities.Count == 0
+            ? "未知"
+            : string.Join(" / ", abilities.Select(ability => ability.Name ?? ability.Text ?? "未知"));
+        var block = new TextBlock
+        {
+            Text = text,
+            Foreground = HexBrush("#CFCFCF"),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = 48,
+            ToolTip = text,
+        };
+        var border = new Border
+        {
+            Background = HexBrush("#1B1B1B"),
+            CornerRadius = new CornerRadius(4),
+            Margin = new Thickness(1),
+            Padding = new Thickness(7, 3, 7, 3),
+            Child = block,
+        };
+        Grid.SetRow(border, row);
+        Grid.SetColumn(border, column);
+        host.Children.Add(border);
+        _compareValues[("特性", column - 1)] = text;
+    }
+
+    private void BuildCompareSkills(IReadOnlyList<Spirit> spirits)
+    {
+        var catalog = _catalog;
+        if (catalog is null)
+        {
+            return;
+        }
+
+        var sets = spirits
+            .Select(spirit => catalog.SkillsOf(spirit)
+                .Select(row => row.Skill)
+                .GroupBy(skill => skill.Id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal))
+            .ToList();
+
+        var unionIds = sets.SelectMany(set => set.Keys).Distinct(StringComparer.Ordinal).ToList();
+        var common = unionIds
+            .Where(id => sets.All(set => set.ContainsKey(id)))
+            .Select(id => catalog.SkillsById[id])
+            .OrderBy(skill => skill.Name, StringComparer.CurrentCulture)
+            .ToList();
+
+        _compareCommonCount = common.Count;
+        CompareSkillSummaryText.Text = $"共同 {common.Count} / 并集 {unionIds.Count}";
+
+        if (common.Count == 0)
+        {
+            CompareCommonText.Text = "没有共同技能。";
+        }
+        else
+        {
+            var names = string.Join(" · ", common.Take(60).Select(skill => skill.Name));
+            CompareCommonText.Text = common.Count > 60 ? names + " …" : names;
+        }
+
+        CompareUniqueHost.Children.Clear();
+        _compareUniqueCounts.Clear();
+        CompareUniqueHost.Columns = Math.Min(spirits.Count, MaxCompareSpirits);
+
+        for (var i = 0; i < sets.Count; i++)
+        {
+            var others = sets.Where((_, index) => index != i)
+                .SelectMany(set => set.Keys)
+                .ToHashSet(StringComparer.Ordinal);
+            var unique = sets[i]
+                .Where(pair => !others.Contains(pair.Key))
+                .Select(pair => pair.Value)
+                .OrderBy(skill => skill.Name, StringComparer.CurrentCulture)
+                .ToList();
+            _compareUniqueCounts.Add(unique.Count);
+
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock
+            {
+                Text = $"仅 {spirits[i].Name}",
+                Foreground = HexBrush("#E6E6E6"),
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = $"{unique.Count} 条",
+                Foreground = HexBrush("#8A8A8A"),
+                FontSize = 9.5,
+                Margin = new Thickness(0, 1, 0, 4),
+            });
+
+            var scroll = new ScrollViewer
+            {
+                MaxHeight = 130,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            };
+            scroll.Content = new TextBlock
+            {
+                Text = unique.Count == 0
+                    ? "没有独有技能。"
+                    : string.Join(" · ", unique.Take(40).Select(skill => skill.Name)) +
+                      (unique.Count > 40 ? " …" : ""),
+                Foreground = HexBrush("#B8B8B8"),
+                FontSize = 9.5,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 16,
+            };
+            stack.Children.Add(scroll);
+
+            CompareUniqueHost.Children.Add(new Border
+            {
+                Background = HexBrush("#1B1B1B"),
+                CornerRadius = new CornerRadius(6),
+                Margin = new Thickness(2),
+                Padding = new Thickness(8, 6, 8, 6),
+                Child = stack,
+            });
+        }
+    }
+
+    private static TextBlock CompareText(string text, double size, string color) => new()
+    {
+        Text = text,
+        FontSize = size,
+        Foreground = HexBrush(color),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private static SolidColorBrush HexBrush(string hex) =>
+        new((Color)ColorConverter.ConvertFromString(hex));
 
     private void ShowSkillPage(string page)
     {
@@ -1042,6 +1679,91 @@ public partial class CompendiumView : UserControl
 
     public string TabForTest => _tab;
 
+    public int CompareCountForTest => _compareSpirits.Count;
+
+    public string CompareNamesForTest => string.Join(" / ", _compareSpirits.Select(spirit => spirit.Name));
+
+    public string CompareBaselineForTest =>
+        _compareSpirits.FirstOrDefault(spirit => spirit.Id == _compareBaselineId)?.Name ?? "";
+
+    public int CompareColumnCountForTest =>
+        CompareStatsHost.ColumnDefinitions.Count > 0 ? CompareStatsHost.ColumnDefinitions.Count - 1 : 0;
+
+    public int CompareCommonCountForTest => _compareCommonCount;
+
+    public int CompareUniqueCountForTest(int index) =>
+        index >= 0 && index < _compareUniqueCounts.Count ? _compareUniqueCounts[index] : -1;
+
+    public string CompareStatForTest(string label, int index) =>
+        _compareValues.TryGetValue((label, index), out var value) ? value : "";
+
+    public string CompareFirstForTest(int count)
+    {
+        return CompareSpiritsForTest(_rows.Take(Math.Clamp(count, 0, MaxCompareSpirits))
+            .Select(row => row.Spirit.Id));
+    }
+
+    public string CompareSpiritsForTest(IEnumerable<string> ids)
+    {
+        _compareSpirits.Clear();
+        foreach (var row in _rows)
+        {
+            row.IsCompared = false;
+        }
+
+        foreach (var id in ids.Distinct(StringComparer.Ordinal).Take(MaxCompareSpirits))
+        {
+            var row = _rows.FirstOrDefault(candidate => candidate.Spirit.Id == id);
+            if (row is null)
+            {
+                continue;
+            }
+
+            row.IsCompared = true;
+            _compareSpirits.Add(row.Spirit);
+        }
+
+        _compareBaselineId = _compareSpirits.FirstOrDefault()?.Id;
+        UpdateCompareUi();
+        ShowTab("compare");
+        return _tab;
+    }
+
+    public void SetCompareBaselineForTest(string id)
+    {
+        if (!_compareSpirits.Any(spirit => spirit.Id == id))
+        {
+            return;
+        }
+
+        _compareBaselineId = id;
+        if (_tab == "compare")
+        {
+            BuildCompare();
+        }
+    }
+
+    public void CompareRemoveForTest(string id)
+    {
+        _compareSpirits.RemoveAll(spirit => spirit.Id == id);
+        if (_compareSpirits.Count == 0)
+        {
+            _compareBaselineId = null;
+        }
+
+        SyncCompareRows();
+        UpdateCompareUi();
+        if (_tab == "compare")
+        {
+            BuildCompare();
+        }
+    }
+
+    public void CompareClearForTest()
+    {
+        ClearCompare();
+    }
+
     public string SkillPageModeForTest => _skillPage;
 
     public int SkillCatalogCountForTest => _skillRows.Count;
@@ -1189,6 +1911,11 @@ public partial class CompendiumView : UserControl
 
     private void OnSpiritSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_suppressSpiritSelection)
+        {
+            return;
+        }
+
         if (_catalog is null || e.AddedItems.Count == 0 || e.AddedItems[0] is not SpiritRow row)
         {
             return;
@@ -1515,8 +2242,10 @@ public partial class CompendiumView : UserControl
 }
 
 /// <summary>列表行：只存展示所需的轻量字段，图标按路径延迟加载。</summary>
-public sealed class SpiritRow
+public sealed class SpiritRow : INotifyPropertyChanged
 {
+    private bool _isCompared;
+
     public required Spirit Spirit { get; init; }
 
     public required string IconPath { get; init; }
@@ -1537,6 +2266,24 @@ public sealed class SpiritRow
     public required Brush Type2Brush { get; init; }
 
     public required Visibility Type2Visibility { get; init; }
+
+    /// <summary>是否已加入对比栏（最多 4 只）。</summary>
+    public bool IsCompared
+    {
+        get => _isCompared;
+        set
+        {
+            if (_isCompared == value)
+            {
+                return;
+            }
+
+            _isCompared = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCompared)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 /// <summary>技能列表行：579 条技能一次性建轻量行，筛选只换 ItemsSource。</summary>
