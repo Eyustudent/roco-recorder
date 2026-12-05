@@ -64,10 +64,17 @@ public partial class LayoutEditorWindow : Window
     private string _elementTag = "button";
     private bool _suppress;
     private List<DesignLayer> _layers = [];
+    private bool _panning;
+    private Point _panOrigin;
+    private Point _panScrollOrigin;
 
     public LayoutEditorWindow(StudioWorkspace workspace, string? layoutPath = null)
     {
         InitializeComponent();
+        PreviewScroll.PreviewMouseWheel += OnPreviewMouseWheel;
+        PreviewScroll.PreviewMouseDown += OnPreviewMouseDown;
+        PreviewScroll.PreviewMouseMove += OnPreviewMouseMove;
+        PreviewScroll.PreviewMouseUp += OnPreviewMouseUp;
         _workspace = workspace;
         _layoutPath = layoutPath ?? Path.Combine(workspace.Root, "ui", "layout.json");
         _themePath = Path.Combine(workspace.Root, "ui", "theme.json");
@@ -899,12 +906,70 @@ public partial class LayoutEditorWindow : Window
 
         var scale = ZoomCombo.SelectedIndex switch
         {
-            0 => 0.75,
-            2 => 1.25,
+            0 => 0.5,
+            1 => 0.75,
+            3 => 1.25,
+            4 => 1.5,
+            5 => 2.0,
             _ => 1.0,
         };
         ZoomTransform.ScaleX = scale;
         ZoomTransform.ScaleY = scale;
+    }
+
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 || ZoomCombo is null)
+        {
+            return;
+        }
+
+        var next = Math.Clamp(ZoomCombo.SelectedIndex + (e.Delta > 0 ? 1 : -1), 0, ZoomCombo.Items.Count - 1);
+        if (next != ZoomCombo.SelectedIndex)
+        {
+            ZoomCombo.SelectedIndex = next;
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+        {
+            return;
+        }
+
+        _panning = true;
+        _panOrigin = e.GetPosition(PreviewScroll);
+        _panScrollOrigin = new Point(PreviewScroll.HorizontalOffset, PreviewScroll.VerticalOffset);
+        PreviewScroll.Cursor = Cursors.SizeAll;
+        PreviewScroll.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_panning)
+        {
+            return;
+        }
+
+        var point = e.GetPosition(PreviewScroll);
+        PreviewScroll.ScrollToHorizontalOffset(_panScrollOrigin.X - (point.X - _panOrigin.X));
+        PreviewScroll.ScrollToVerticalOffset(_panScrollOrigin.Y - (point.Y - _panOrigin.Y));
+    }
+
+    private void OnPreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_panning || e.ChangedButton != MouseButton.Middle)
+        {
+            return;
+        }
+
+        _panning = false;
+        PreviewScroll.Cursor = Cursors.Arrow;
+        PreviewScroll.ReleaseMouseCapture();
     }
 
     private void OnSnapChanged(object sender, RoutedEventArgs e)

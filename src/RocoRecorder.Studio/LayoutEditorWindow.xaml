@@ -60,10 +60,13 @@
                 <CheckBox x:Name="SnapCheck" Content="吸附 8px" IsChecked="True" Margin="12,0,0,0"
                           Checked="OnSnapChanged" Unchecked="OnSnapChanged" />
                 <TextBlock Text="缩放" Style="{StaticResource FieldLabel}" Margin="14,0,6,0" />
-                <ComboBox x:Name="ZoomCombo" Width="80" SelectedIndex="1" SelectionChanged="OnZoomChanged">
+                <ComboBox x:Name="ZoomCombo" Width="80" SelectedIndex="2" SelectionChanged="OnZoomChanged">
+                    <ComboBoxItem Content="50%" />
                     <ComboBoxItem Content="75%" />
                     <ComboBoxItem Content="100%" />
                     <ComboBoxItem Content="125%" />
+                    <ComboBoxItem Content="150%" />
+                    <ComboBoxItem Content="200%" />
                 </ComboBox>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
