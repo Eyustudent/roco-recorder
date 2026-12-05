@@ -62,6 +62,18 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--studiolayouttest"))
+        {
+            RunLayoutTest(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--studiolayoutshot"))
+        {
+            RunLayoutShot(e.Args);
+            return;
+        }
+
         if (e.Args.Contains("--studioimageshot"))
         {
             RunImageShot(e.Args);
@@ -728,6 +740,146 @@ public partial class App : Application
                 };
                 window.Show();
                 await Task.Delay(700);
+                window.RenderTo(outputPath);
+                Shutdown(0);
+            }
+            catch
+            {
+                Shutdown(1);
+            }
+            finally
+            {
+                try
+                {
+                    window?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+        });
+    }
+
+    private void RunLayoutTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--studiolayouttest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("studiolayouttest.json");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            LayoutEditorWindow? window = null;
+            try
+            {
+                var workspaceRoot = StudioWorkspace.FindDefault(args)
+                                    ?? throw new InvalidOperationException("未找到工作区");
+                var workspace = StudioWorkspace.Load(workspaceRoot);
+                var testRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(outputPath)!,
+                    "layout-test-" + DateTime.Now.ToString("HHmmss")));
+                var layoutPath = Path.Combine(testRoot, "ui", "layout.json");
+
+                window = new LayoutEditorWindow(workspace, layoutPath)
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                window.Show();
+                await Task.Delay(700);
+
+                window.SelectForTest("hero");
+                window.ApplyRectForTest("hero", 400, 8, 480, 640);
+                var moved = window.RectForTest("hero");
+                window.ApplyRectForTest("hero", -20, 8, 100, 100);
+                var clamped = window.RectForTest("hero");
+                window.UndoForTest();
+                var undone = window.RectForTest("hero");
+
+                window.SetModeForTest(true);
+                var flowMode = window.ModeForTest;
+                window.SetModeForTest(false);
+                var canvasMode = window.ModeForTest;
+
+                var savedPath = window.SaveForTest();
+                var saved = File.Exists(savedPath) ? LayoutStore.Load(savedPath) : null;
+                var savedHero = saved?.Find("hero");
+                var ok = moved == "400,8,480,640,z1"
+                         && clamped == "0,8,320,240,z1"
+                         && undone == "400,8,480,640,z1"
+                         && flowMode == "flow"
+                         && canvasMode == "canvas"
+                         && savedHero is { X: 400, Y: 8, W: 480, H: 640 }
+                         && window.UndoDepthForTest >= 1;
+
+                result["layoutPath"] = savedPath;
+                result["moved"] = moved;
+                result["clamped"] = clamped;
+                result["undone"] = undone;
+                result["flowMode"] = flowMode;
+                result["canvasMode"] = canvasMode;
+                result["savedHero"] = savedHero is null
+                    ? ""
+                    : $"{savedHero.X:0},{savedHero.Y:0},{savedHero.W:0},{savedHero.H:0}";
+                result["undoDepth"] = window.UndoDepthForTest;
+                result["cardListWidth"] = window.CardListWidthForTest;
+                result["firstItemWidth"] = window.FirstItemWidthForTest;
+                result["ok"] = ok;
+                code = ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                result["error"] = ex.ToString();
+            }
+            finally
+            {
+                File.WriteAllText(outputPath, JsonSerializer.Serialize(result,
+                    new JsonSerializerOptions { WriteIndented = true }));
+                try
+                {
+                    window?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
+            }
+        });
+    }
+
+    private void RunLayoutShot(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--studiolayoutshot");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("layout.png");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            LayoutEditorWindow? window = null;
+            try
+            {
+                var workspaceRoot = StudioWorkspace.FindDefault(args)
+                                    ?? throw new InvalidOperationException("未找到工作区");
+                var workspace = StudioWorkspace.Load(workspaceRoot);
+                window = new LayoutEditorWindow(workspace)
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                window.Show();
+                await Task.Delay(700);
+                window.SelectForTest("hero");
                 window.RenderTo(outputPath);
                 Shutdown(0);
             }

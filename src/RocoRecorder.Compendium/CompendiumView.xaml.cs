@@ -20,8 +20,46 @@ public partial class CompendiumView : UserControl
         InitializeComponent();
         CompendiumTheme.Apply(this, ThemeStore.Load());
         CanvasHost.Layout = LayoutStore.Load();
+        CanvasHost.LayoutEdited += (_, e) => LayoutEdited?.Invoke(this, e.Layout);
+        CanvasHost.LayoutEditStarted += (_, _) => LayoutEditStarted?.Invoke(this, EventArgs.Empty);
+        CanvasHost.SelectionChanged += (_, _) => LayoutSelectionChanged?.Invoke(this, EventArgs.Empty);
         Refresh();
     }
+
+    public event EventHandler<CompendiumLayout>? LayoutEdited;
+
+    public event EventHandler? LayoutEditStarted;
+
+    public event EventHandler? LayoutSelectionChanged;
+
+    public CompendiumCanvas LayoutCanvas => CanvasHost;
+
+    public CompendiumLayout CurrentLayout => CanvasHost.Layout ?? CompendiumLayout.CreateDefault();
+
+    public string? SelectedLayoutId => CanvasHost.SelectedId;
+
+    public IReadOnlyList<string> LayoutCardIds => ["list", "hero", "abilities", "evolution", "variants", "skills", "source"];
+
+    public void SetLayoutEditing(bool editing)
+    {
+        CanvasHost.IsEditing = editing;
+        if (!editing)
+        {
+            CanvasHost.Select(null);
+        }
+    }
+
+    public void SelectLayoutCard(string id) => CanvasHost.Select(id);
+
+    public Rect GetLayoutSlot(string id)
+    {
+        var child = CanvasHost.Children.OfType<FrameworkElement>()
+            .FirstOrDefault(element => string.Equals(CompendiumCanvas.GetLayoutId(element), id,
+                StringComparison.OrdinalIgnoreCase));
+        return child is null ? Rect.Empty : System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(child);
+    }
+
+    public void LoadLayout(CompendiumLayout layout) => CanvasHost.Layout = layout;
 
     /// <summary>导航栏/页头显示的数据版本（加载失败时为“无数据（compendium@1）”）。</summary>
     public string DataVersion { get; private set; } = $"无数据（{CompendiumSchema.Version}）";

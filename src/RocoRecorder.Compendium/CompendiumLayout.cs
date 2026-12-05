@@ -175,6 +175,34 @@ public static class LayoutStore
         return File.Exists(fallback) ? fallback : null;
     }
 
+    /// <summary>保存布局；旧文件先备份，再写临时文件原子替换。返回备份路径（无旧文件时为空）。</summary>
+    public static string Save(string path, CompendiumLayout layout)
+    {
+        layout.Normalize();
+        var full = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(full)!;
+        Directory.CreateDirectory(directory);
+
+        string backup = "";
+        if (File.Exists(full))
+        {
+            backup = $"{full}.backup-{DateTime.Now:yyyyMMdd-HHmmss}";
+            File.Copy(full, backup, overwrite: true);
+        }
+
+        var temp = full + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(layout, JsonWriteOptions));
+        File.Move(temp, full, overwrite: true);
+        return backup;
+    }
+
+    private static readonly JsonSerializerOptions JsonWriteOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,

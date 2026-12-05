@@ -786,6 +786,50 @@ E5 交付“主题编辑”，并顺带补上“从零新增/导入精灵”。�
 
 ---
 
+## 18. E6 实施进展（2026-12-05）
+
+E6 交付“区块级自由画布”的可视化编辑：左侧列出七张卡片，中间是真实 `CompendiumView` 预览，右侧改数值；保存后写工作区 `ui/layout.json`。
+
+### 18.1 编辑能力
+
+- 七张卡片：`list`、`hero`、`abilities`、`evolution`、`variants`、`skills`、`source`。
+- 点选卡片后可直接拖拽；8 个手柄缩放；8px 网格吸附（可关闭，按住 Alt 临时关闭）；方向键 1px、Shift+方向键 10px 微调。
+- 卡片不能小于最小尺寸（`list` 280×300，`hero` 320×240，其余 200×80）；不能拖出画布；`list/hero` 不允许删除。
+- 顶部显示与其它卡片的左/中/右、上/中/下对齐辅助线；重叠时检查器提示“与某卡片重叠”，只警告不阻止。
+- 检查器可改 `X/Y/W/H/Z`、锁定、显示/隐藏、置顶/置底；显示“实际渲染”尺寸。
+- 撤销栈 50 步（整份布局 JSON 快照）；“重置选中/重置全部”回到 `LayoutStore` 默认。
+- 980 模式只读，按 `flowOrder` 流式排列，不能拖拽；切回 1100 恢复画布。
+- 保存前 `Normalize` 夹紧，旧文件备份为 `layout.backup-yyyyMMdd-HHmmss.json`，临时文件原子替换。
+
+### 18.2 文件与接口
+
+- `CompendiumCanvas.Editing.cs`：`IsEditing`、`SnapEnabled`、`SelectedId`，拖拽/缩放/吸附/辅助线/键盘/渲染手柄与选中框。
+- `CompendiumView` 新增：`LayoutEdited`、`LayoutEditStarted`、`LayoutSelectionChanged` 事件；`SetLayoutEditing`、`SelectLayoutCard`、`LoadLayout`、`GetLayoutSlot`、`CurrentLayout`、`LayoutCardIds`。
+- `LayoutStore.Save(path, layout)`：备份 + 原子写 + camelCase。
+- `LayoutEditorWindow`：1500×920；左卡片树、中 910×760 预览、右检查器；模式 1100/980、吸附、缩放、撤销、重置、保存。
+- Studio 右侧新增“布局编辑…”按钮；保存后自动重载 `ui/layout.json`。
+
+### 18.3 验证结果（Debug）
+
+- 构建：0 警告 0 错误（Data/Recorder/Compendium/App/Studio）。
+- `--studiolayouttest`：`moved=400,8,480,640,z1`；越界/过小夹紧为 `0,8,320,240,z1`；撤销回 `400,8,480,640,z1`；980=`flow`、1100=`canvas`；保存后读回一致；`undoDepth=1`。
+- `--compendiumtest`：466 物种、10 行虚拟化、加载约 100ms。
+- `--studiotest`：466/621、7 卡、编辑撤销、不写文件。
+- `--studioimagetest`：621/0/0；`--studionewspirittest`：621→622；`--studiotheme`：圆角/字号/强调色保存读回一致。
+- 截图：`artifacts/t12/studio-layout.png`（布局编辑器）、`artifacts/t12/studio-e6.png`（Studio 工具栏）。
+- 按用户要求，仍不跑 `--uitest/--rectest`。
+
+### 18.4 已知限制
+
+- 只支持区块级自由画布，不支持卡片内部逐控件排版。
+- 980 流式为只读兜底，不能在 UI 中调整 `flowOrder`（仍可手改 JSON）。
+- 没有多选、成组、对齐吸附到画布边距之外的自定义参考线、旋转。
+- 重叠只警告，不自动避让；Z 序需手动调。
+- 撤销只覆盖当前编辑器会话，关闭窗口后不保留。
+- 保存直接写 `ui/layout.json`，不进入数据草稿包，不参与“应用到发布”的备份流程（有自身备份）。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -797,3 +841,4 @@ E5 交付“主题编辑”，并顺带补上“从零新增/导入精灵”。�
 | v0.2.3 | 2026-12-05 | 记录 E3 数据录入：草稿包、精灵/技能/学习表编辑、撤销、校验、备份应用 |
 | v0.2.4 | 2026-12-05 | 记录 E4 图片替换：图片库、裁剪、备份恢复、批量导入与失败清单 |
 | v0.2.5 | 2026-12-05 | 记录 E5 主题编辑与新增精灵：token 全量接入、主题编辑器、自检与限制 |
+| v0.2.6 | 2026-12-05 | 记录 E6 布局编辑：区块自由画布、拖拽/缩放/吸附/对齐线、检查器、撤销、保存与验证 |

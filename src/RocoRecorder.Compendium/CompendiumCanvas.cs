@@ -7,7 +7,7 @@ namespace RocoRecorder.Compendium;
 /// 图鉴页布局面板：宽屏按 layout@1 的坐标自由摆放卡片；窄屏整体回退为“左侧列表 + 右侧纵向卡片”。
 /// 卡片本身仍是普通 WPF 控件，内部自动排版。
 /// </summary>
-public sealed class CompendiumCanvas : Panel
+public sealed partial class CompendiumCanvas : Panel
 {
     public static readonly DependencyProperty LayoutProperty = DependencyProperty.Register(
         nameof(Layout),
@@ -140,6 +140,7 @@ public sealed class CompendiumCanvas : Panel
                 continue;
             }
 
+            SetZIndex(child, item.Z);
             child.Measure(new Size(item.W, item.H));
             bottom = Math.Max(bottom, item.Y + item.H);
             ArrangedCardCount++;

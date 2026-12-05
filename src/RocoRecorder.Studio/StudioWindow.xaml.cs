@@ -29,7 +29,7 @@ public partial class StudioWindow : Window
         CompendiumTheme.Apply(this, ThemeConfig.Defaults());
         PreviewSizeCombo.SelectedIndex = 0;
         Loaded += OnLoaded;
-        Log("Studio 启动（E5 主题编辑）");
+        Log("Studio 启动（E6 布局编辑）");
     }
 
     public int TreeSpeciesCountForTest { get; private set; }
@@ -397,6 +397,31 @@ public partial class StudioWindow : Window
         else
         {
             StatusText.Text = "主题已写入 ui/theme.json，重启主程序后生效";
+        }
+    }
+
+    private void OnOpenLayout(object sender, RoutedEventArgs e)
+    {
+        if (_workspace is null)
+        {
+            return;
+        }
+
+        var dialog = new LayoutEditorWindow(_workspace)
+        {
+            Owner = this,
+        };
+        dialog.ShowDialog();
+        RefreshPreviewLayout();
+        StatusText.Text = "布局已保存到 ui/layout.json，重启主程序后生效";
+    }
+
+    private void RefreshPreviewLayout()
+    {
+        var path = Path.Combine(_workspace!.Root, "ui", "layout.json");
+        if (File.Exists(path))
+        {
+            CompendiumPreview.LoadLayout(LayoutStore.Load(path));
         }
     }
 
