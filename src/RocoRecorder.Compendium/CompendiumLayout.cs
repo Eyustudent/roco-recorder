@@ -34,6 +34,26 @@ public sealed class CompendiumLayout
 
     public List<LayoutItem> ListItems { get; set; } = [];
 
+    /// <summary>卡内子元素偏移：相对卡片内容原位置的平移量，单位 px。</summary>
+    public List<LayoutElement> Elements { get; set; } = [];
+
+    public LayoutElement? FindElement(string card, string element) =>
+        Elements.FirstOrDefault(item =>
+            string.Equals(item.Card, card, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(item.Element, element, StringComparison.OrdinalIgnoreCase));
+
+    public LayoutElement EnsureElement(string card, string element)
+    {
+        var placement = FindElement(card, element);
+        if (placement is null)
+        {
+            placement = new LayoutElement { Card = card, Element = element };
+            Elements.Add(placement);
+        }
+
+        return placement;
+    }
+
     public IReadOnlyList<LayoutItem> ItemsFor(string page) =>
         string.Equals(page, "list", StringComparison.OrdinalIgnoreCase) ? ListItems : Items;
 
@@ -169,6 +189,26 @@ public sealed class CompendiumLayout
         NormalizePage(Items, Canvas, detailPage: true);
         NormalizePage(ListItems, ListCanvas, detailPage: false);
 
+        Elements ??= [];
+        Elements.RemoveAll(item => string.IsNullOrWhiteSpace(item.Card) || string.IsNullOrWhiteSpace(item.Element));
+        foreach (var item in Elements)
+        {
+            item.X = Math.Clamp(item.X, -800, 800);
+            item.Y = Math.Clamp(item.Y, -800, 800);
+            if (Math.Abs(item.X) < 0.01)
+            {
+                item.X = 0;
+            }
+
+            if (Math.Abs(item.Y) < 0.01)
+            {
+                item.Y = 0;
+            }
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Elements.RemoveAll(item => !seen.Add(item.Card + "/" + item.Element));
+
         FlowOrder ??= fallback.FlowOrder;
         ListFlowOrder ??= fallback.ListFlowOrder;
         if (StartPage is not ("list" or "detail"))
@@ -234,6 +274,18 @@ public sealed class LayoutItem
     public bool Visible { get; set; } = true;
 
     public bool Locked { get; set; }
+}
+
+/// <summary>layout@1 的卡内子元素偏移；用于把雷达、按钮、文字在卡片内自由挪动。</summary>
+public sealed class LayoutElement
+{
+    public string Card { get; set; } = "";
+
+    public string Element { get; set; } = "";
+
+    public double X { get; set; }
+
+    public double Y { get; set; }
 }
 
 public static class LayoutStore

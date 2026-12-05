@@ -817,14 +817,23 @@ public partial class App : Application
                 window.UndoForTest();
                 var undone = window.RectForTest("hero");
 
+                window.MoveElementForTest("hero", "radar", 40, 20);
+                var elementOffset = window.ElementOffsetForTest("hero", "radar");
+                var radarTransform = window.RadarTransformForTest;
+                var selectedElement = window.SelectedElementForTest;
+                var elementTargets = new[] { "radar", "prev", "next", "name", "description" }
+                    .All(element => window.HasElementTargetForTest("hero", element));
+
                 window.SetModeForTest(true);
                 var flowMode = window.ModeForTest;
+                var flowRadar = window.RadarTransformForTest;
                 window.SetModeForTest(false);
                 var canvasMode = window.ModeForTest;
 
                 var savedPath = window.SaveForTest();
                 var saved = File.Exists(savedPath) ? LayoutStore.Load(savedPath) : null;
                 var savedHero = saved?.Find("hero");
+                var savedElement = saved?.FindElement("hero", "radar");
                 window.SetPageForTest("list");
                 window.RefreshForTest();
                 var listPage = window.PageForTest;
@@ -836,8 +845,14 @@ public partial class App : Application
                          && clamped == "0,8,320,700,z1"
                          && undone == "400,8,480,700,z1"
                          && flowMode == "flow"
+                         && flowRadar == "none"
                          && canvasMode == "canvas"
                          && savedHero is { X: 400, Y: 8, W: 480, H: 700 }
+                         && elementOffset == "40,20"
+                         && savedElement is { X: 40, Y: 20 }
+                         && radarTransform == "40,20"
+                         && selectedElement == "hero/radar"
+                         && elementTargets
                          && window.UndoDepthForTest >= 1
                          && listPage == "list"
                          && listRect.StartsWith("0,0", StringComparison.Ordinal)
@@ -848,10 +863,16 @@ public partial class App : Application
                 result["clamped"] = clamped;
                 result["undone"] = undone;
                 result["flowMode"] = flowMode;
+                result["flowRadar"] = flowRadar;
                 result["canvasMode"] = canvasMode;
                 result["savedHero"] = savedHero is null
                     ? ""
                     : $"{savedHero.X:0},{savedHero.Y:0},{savedHero.W:0},{savedHero.H:0}";
+                result["elementOffset"] = elementOffset;
+                result["savedElement"] = savedElement is null ? "" : $"{savedElement.X:0},{savedElement.Y:0}";
+                result["selectedElement"] = selectedElement;
+                result["radarTransform"] = radarTransform;
+                result["elementTargets"] = elementTargets;
                 result["undoDepth"] = window.UndoDepthForTest;
                 result["listPage"] = listPage;
                 result["listRect"] = listRect;
@@ -958,6 +979,10 @@ public partial class App : Application
                 if (args.Contains("move:1"))
                 {
                     window.MoveCardForTest(detail ? "hero" : "list", 96, 260);
+                    if (args.Contains("element:1"))
+                    {
+                        window.MoveElementForTest("hero", "radar", 40, 24);
+                    }
                 }
                 window.RenderTo(outputPath);
                 Shutdown(0);

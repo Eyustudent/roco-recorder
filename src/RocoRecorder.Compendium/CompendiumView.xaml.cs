@@ -23,13 +23,25 @@ public partial class CompendiumView : UserControl
         InitializeComponent();
         CompendiumTheme.Apply(this, ThemeStore.Load());
         CanvasHost.Layout = LayoutStore.Load();
-        CanvasHost.LayoutEdited += (_, e) => LayoutEdited?.Invoke(this, e.Layout);
+        CanvasHost.LayoutEdited += (_, e) =>
+        {
+            ApplyElementOffsets();
+            LayoutEdited?.Invoke(this, e.Layout);
+        };
         CanvasHost.LayoutEditStarted += (_, _) => LayoutEditStarted?.Invoke(this, EventArgs.Empty);
         CanvasHost.SelectionChanged += (_, _) => LayoutSelectionChanged?.Invoke(this, EventArgs.Empty);
+        CanvasHost.ElementSelectionChanged += (_, _) => LayoutSelectionChanged?.Invoke(this, EventArgs.Empty);
+        ApplyElementOffsets();
         Refresh();
     }
 
     public event EventHandler<CompendiumLayout>? LayoutEdited;
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        ApplyElementOffsets();
+    }
 
     public event EventHandler? LayoutEditStarted;
 
@@ -67,7 +79,61 @@ public partial class CompendiumView : UserControl
         return System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(child);
     }
 
-    public void LoadLayout(CompendiumLayout layout) => CanvasHost.Layout = layout;
+    public void LoadLayout(CompendiumLayout layout)
+    {
+        CanvasHost.Layout = layout;
+        ApplyElementOffsets();
+    }
+
+    /// <summary>把 layout@1 的 elements 偏移应用到命名子元素。</summary>
+    public void ApplyElementOffsets()
+    {
+        var layout = CurrentLayout;
+        foreach (var (card, element, target) in EnumerateElementTargets())
+        {
+            if (CanvasHost.IsFlowMode)
+            {
+                // 流式布局（窄窗口）使用默认排版，不应用自由偏移。
+                CompendiumCanvas.ApplyElementOffset(target, 0, 0);
+                continue;
+            }
+
+            var placement = layout.FindElement(card, element);
+            CompendiumCanvas.ApplyElementOffset(target, placement?.X ?? 0, placement?.Y ?? 0);
+        }
+    }
+
+    public string? SelectedElementNameForTest =>
+        CanvasHost.SelectedElementCard is null
+            ? null
+            : $"{CanvasHost.SelectedElementCard}/{CanvasHost.SelectedElementId}";
+
+    public string RadarTransformForTest =>
+        Radar.RenderTransform is TranslateTransform transform
+            ? $"{transform.X:0},{transform.Y:0}"
+            : "none";
+
+    public bool HasElementTargetForTest(string card, string element) =>
+        CanvasHost.HasElementTargetForTest(card, element);
+
+    private IEnumerable<(string Card, string Element, FrameworkElement Target)> EnumerateElementTargets()
+    {
+        yield return ("hero", "back", BackBtn);
+        yield return ("hero", "icon", DetailIcon);
+        yield return ("hero", "badge", DexBadge);
+        yield return ("hero", "prev", PrevBtn);
+        yield return ("hero", "next", NextBtn);
+        yield return ("hero", "name", NameText);
+        yield return ("hero", "dex", DexText);
+        yield return ("hero", "types", TypesPanel);
+        yield return ("hero", "description", DescriptionText);
+        yield return ("hero", "radar", Radar);
+        yield return ("hero", "total", TotalRow);
+        yield return ("abilities", "content", AbilitiesHost);
+        yield return ("evolution", "content", EvolutionPanel);
+        yield return ("variants", "content", VariantsPanel);
+        yield return ("skills", "content", SkillsList);
+    }
 
     /// <summary>导航栏/页头显示的数据版本（加载失败时为“无数据（compendium@1）”）。</summary>
     public string DataVersion { get; private set; } = $"无数据（{CompendiumSchema.Version}）";
@@ -100,7 +166,11 @@ public partial class CompendiumView : UserControl
         Radar.InvalidateVisual();
     }
 
-    public void ApplyLayoutForTest(CompendiumLayout layout) => CanvasHost.Layout = layout;
+    public void ApplyLayoutForTest(CompendiumLayout layout)
+    {
+        CanvasHost.Layout = layout;
+        ApplyElementOffsets();
+    }
 
     /// <summary>供 --compendiumtest 检查列表行数。</summary>
     public int SpeciesCountForTest => _rows.Count;

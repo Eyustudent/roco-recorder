@@ -965,6 +965,58 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 
 ---
 
+## 22. 卡内子元素自由拖动（2026-12-05）
+
+### 22.1 能力
+
+- 布局编辑器详情页预览中，可直接点选并拖动卡片内的命名子元素；点击空白处仍是拖整张卡片，拖 8 个手柄仍是缩放卡片。
+- 选中子元素后，右栏“卡内元素位置（直接拖）”显示 `hero / radar X=40 Y=24`，可“重置选中元素位置”；选中目标有橙色虚线框。
+- 支持的元素：
+  - `hero`：`back`、`icon`、`badge`、`prev`、`next`、`name`、`dex`、`types`、`description`、`radar`、`total`；
+  - `abilities`、`evolution`、`variants`、`skills` 各一个 `content` 块（移动整块内容，不拆到单条技能）。
+- 拖动沿用 8px 吸附（Alt 临时关闭）；偏移夹紧在 ±800，`0,0` 自动删除记录。
+- 偏移在 1100 自由画布生效；980 流式兜底自动忽略偏移，避免窄屏错位。
+
+### 22.2 数据契约
+
+`layout@1` 新增可选 `elements` 数组，缺省为空：
+
+```json
+"elements": [
+  { "card": "hero", "element": "radar", "x": 40, "y": 24 }
+]
+```
+
+- `card` 为卡片 id，`element` 为该卡片内的元素 id；同一 `(card,element)` 只保留一条。
+- 加载时 `Normalize` 去重、夹紧、删除零偏移；保存时只写非零项。
+- 元素偏移不改变卡片坐标/尺寸，也不参与卡片测量；允许元素移出卡片内容区（超出部分由详情页滚动查看）。
+
+### 22.3 实现方式
+
+- 不使用绝对定位重写卡片模板，避免破坏原流式布局；给命名子元素加 `Tag="elem:{card}:{element}"`，应用 `TranslateTransform`。
+- `CompendiumCanvas.Editing`：
+  - 命中：从 `OriginalSource` 向上找 `Tag`，命中元素进入 `ElementMove`，否则进入卡片 `Move`；
+  - `SelectElement/ResetElement/MoveElementForTest/HasElementTargetForTest`；
+  - 选中元素用 `ElementSelectionAdorner` 画虚线框。
+- `CompendiumView`：`ApplyElementOffsets()` 遍历 `EnumerateElementTargets()`；构造、`LoadLayout`、`LayoutEdited`、尺寸变化时重应用。
+- `LayoutEditorWindow`：右栏按钮“卡内元素位置（直接拖）”、`ElementPosText`、重置按钮；`SyncSelectionFromCanvas` 同步坐标。
+
+### 22.4 验证结果（Debug）
+
+- 构建：0 警告 0 错误。
+- `--studiolayouttest`：`elementOffset=40,20`、`savedElement=40,20`、`selectedElement=hero/radar`、`radarTransform=40,20`、`elementTargets=true`、`flowRadar=none`，`ok=true`。
+- `--compendiumtest`：466 物种、列表/详情、筛选、点击进入、迪莫详情均通过。
+- 截图：`artifacts/t12/studio-layout-element.png`（右栏 `hero / radar X=40 Y=24`，雷达带虚线选中框，已向右下移动）。
+
+### 22.5 已知限制
+
+- 偏移是固定像素，不随卡片缩放/宽度自适应；980 流式模式直接忽略偏移。
+- 只映射上述元素；特性条目、进化单卡、变体 chip、技能行暂不能单独拖动（移动的是内容块整体）。
+- 未做元素级撤销、未做多选/框选、未做元素层级（Z）调整。
+- 不跑录制回归（用户明确要求）。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -979,3 +1031,4 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 | v0.2.6 | 2026-12-05 | 记录 E6 布局编辑：区块自由画布、拖拽/缩放/吸附/对齐线、检查器、撤销、保存与验证 |
 | v0.2.7 | 2026-12-05 | 记录 E7 卡内元素全局样式：按钮/chip/进化卡/雷达/文字 token、右栏实时编辑、雷达标签修正与自检 |
 | v0.2.8 | 2026-12-05 | 记录拖动遮挡修复（选中卡片置顶）、卡片直接移动/缩放、简易取色器与自检 |
+| v0.2.9 | 2026-12-05 | 记录卡内子元素自由拖动：`elements` 偏移、直接点选/拖动/重置、选中虚线框、980 忽略偏移与自检 |

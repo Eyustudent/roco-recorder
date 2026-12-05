@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -26,6 +27,13 @@ public sealed partial class CompendiumCanvas
     private double _originalY;
     private double _originalW;
     private double _originalH;
+    private FrameworkElement? _elementTarget;
+    private string? _elementCard;
+    private string? _elementId;
+    private double _elementOriginalX;
+    private double _elementOriginalY;
+    private AdornerLayer? _elementAdornerLayer;
+    private ElementSelectionAdorner? _elementAdorner;
     private readonly List<GuideLine> _guides = [];
 
     public bool IsEditing
@@ -42,7 +50,16 @@ public sealed partial class CompendiumCanvas
 
     public string? SelectedId { get; private set; }
 
+    /// <summary>当前选中的卡内子元素所属卡片；无选中时为 null。</summary>
+    public string? SelectedElementCard { get; private set; }
+
+    /// <summary>当前选中的卡内子元素 id；无选中时为 null。</summary>
+    public string? SelectedElementId { get; private set; }
+
     public event EventHandler? SelectionChanged;
+
+    /// <summary>卡内子元素选中项变化。</summary>
+    public event EventHandler? ElementSelectionChanged;
 
     /// <summary>鎷栧姩/缂╂斁寮€濮嬪墠瑙﹀彂涓€娆★紝瀹夸富鍙湪姝や繚瀛樻挙閿€蹇収銆?/summary>
     public event EventHandler<LayoutEditEventArgs>? LayoutEditStarted;
@@ -63,9 +80,28 @@ public sealed partial class CompendiumCanvas
         }
 
         SelectedId = id;
+        if (SelectedElementCard is not null &&
+            !string.Equals(SelectedElementCard, id, StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedElementCard = null;
+            SelectedElementId = null;
+            ClearElementAdorner();
+            ElementSelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         SelectionChanged?.Invoke(this, EventArgs.Empty);
         InvalidateMeasure();
         InvalidateArrange();
+        InvalidateVisual();
+    }
+
+    public void SelectElement(string card, string element)
+    {
+        Select(card);
+        SelectedElementCard = card;
+        SelectedElementId = element;
+        UpdateElementAdorner();
+        ElementSelectionChanged?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
     }
 
@@ -83,7 +119,11 @@ public sealed partial class CompendiumCanvas
         {
             canvas.CancelDrag();
             canvas.SelectedId = null;
+            canvas.SelectedElementCard = null;
+            canvas.SelectedElementId = null;
+            canvas.ClearElementAdorner();
             canvas.SelectionChanged?.Invoke(canvas, EventArgs.Empty);
+            canvas.ElementSelectionChanged?.Invoke(canvas, EventArgs.Empty);
         }
 
         canvas.InvalidateVisual();
@@ -103,6 +143,24 @@ public sealed partial class CompendiumCanvas
         var handle = selectedItem is { Locked: false, Visible: true }
             ? HitHandle(point, selectedItem)
             : DragMode.None;
+
+        if (handle == DragMode.None && Layout is not null &&
+            FindElementAt(e.OriginalSource as DependencyObject) is { } elementHit)
+        {
+            var placement = Layout.EnsureElement(elementHit.Card, elementHit.Element);
+            SelectElement(elementHit.Card, elementHit.Element);
+            _mode = DragMode.ElementMove;
+            _elementTarget = elementHit.Target;
+            _elementCard = elementHit.Card;
+            _elementId = elementHit.Element;
+            _elementOriginalX = placement.X;
+            _elementOriginalY = placement.Y;
+            _dragStart = point;
+            LayoutEditStarted?.Invoke(this, new LayoutEditEventArgs(elementHit.Card, Layout, false));
+            CaptureMouse();
+            e.Handled = true;
+            return;
+        }
 
         var id = handle == DragMode.None ? FindChildIdAt(point) : SelectedId;
         if (id is null)
@@ -154,14 +212,35 @@ public sealed partial class CompendiumCanvas
             return;
         }
 
+        var dx = point.X - _dragStart.X;
+        var dy = point.Y - _dragStart.Y;
+        var snap = SnapEnabled && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
+
+        if (_mode == DragMode.ElementMove && Layout is not null &&
+            _elementCard is not null && _elementId is not null && _elementTarget is not null)
+        {
+            var x = _elementOriginalX + dx;
+            var y = _elementOriginalY + dy;
+            if (snap)
+            {
+                x = Math.Round(x / 8) * 8;
+                y = Math.Round(y / 8) * 8;
+            }
+
+            var placement = Layout.EnsureElement(_elementCard, _elementId);
+            placement.X = Math.Clamp(x, -800, 800);
+            placement.Y = Math.Clamp(y, -800, 800);
+            ApplyElementOffset(_elementTarget, placement.X, placement.Y);
+            _elementAdornerLayer?.Update(_elementTarget);
+            LayoutEdited?.Invoke(this, new LayoutEditEventArgs(_elementCard, Layout, false));
+            e.Handled = true;
+            return;
+        }
+
         if (Layout is null || _dragId is null || Layout.Find(_dragId) is not { } dragItem)
         {
             return;
         }
-
-        var dx = point.X - _dragStart.X;
-        var dy = point.Y - _dragStart.Y;
-        var snap = SnapEnabled && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
 
         if (_mode == DragMode.Move)
         {
@@ -196,7 +275,7 @@ public sealed partial class CompendiumCanvas
             return;
         }
 
-        var id = _dragId;
+        var id = _elementCard ?? _dragId;
         var layout = Layout;
         CancelDrag();
         if (id is not null && layout is not null)
@@ -388,6 +467,106 @@ public sealed partial class CompendiumCanvas
         }
     }
 
+    public bool HasElementTargetForTest(string card, string element) =>
+        FindElementTarget(card, element) is not null;
+
+    public void MoveElementForTest(string card, string element, double x, double y)
+    {
+        if (Layout is null)
+        {
+            return;
+        }
+
+        var placement = Layout.EnsureElement(card, element);
+        placement.X = x;
+        placement.Y = y;
+        var target = FindElementTarget(card, element);
+        if (target is not null)
+        {
+            ApplyElementOffset(target, x, y);
+            _elementAdornerLayer?.Update(target);
+        }
+
+        SelectElement(card, element);
+        LayoutEdited?.Invoke(this, new LayoutEditEventArgs(card, Layout, true));
+    }
+
+    public void ResetElement(string card, string element)
+    {
+        if (Layout?.FindElement(card, element) is not { } placement)
+        {
+            return;
+        }
+
+        placement.X = 0;
+        placement.Y = 0;
+        var target = FindElementTarget(card, element);
+        if (target is not null)
+        {
+            ApplyElementOffset(target, 0, 0);
+            _elementAdornerLayer?.Update(target);
+        }
+
+        LayoutEdited?.Invoke(this, new LayoutEditEventArgs(card, Layout, true));
+    }
+
+    private FrameworkElement? FindElementTarget(string card, string element)
+    {
+        var tag = $"elem:{card}:{element}";
+        foreach (var child in Children.OfType<DependencyObject>())
+        {
+            if (FindByTag(child, tag) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static FrameworkElement? FindByTag(DependencyObject root, string tag)
+    {
+        if (root is FrameworkElement element &&
+            string.Equals(element.Tag as string, tag, StringComparison.Ordinal))
+        {
+            return element;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            if (FindByTag(VisualTreeHelper.GetChild(root, i), tag) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private ElementHit? FindElementAt(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is FrameworkElement element &&
+                element.Tag is string tag &&
+                tag.StartsWith("elem:", StringComparison.Ordinal))
+            {
+                var parts = tag.Split(':', 3);
+                if (parts.Length == 3 && parts[1].Length > 0 && parts[2].Length > 0)
+                {
+                    return new ElementHit(element, parts[1], parts[2]);
+                }
+            }
+
+            source = source is Visual
+                ? VisualTreeHelper.GetParent(source)
+                : LogicalTreeHelper.GetParent(source);
+        }
+
+        return null;
+    }
+
     private string? FindChildIdAt(Point point)
     {
         foreach (var child in Children.OfType<FrameworkElement>().OrderByDescending(GetZIndex))
@@ -457,6 +636,9 @@ public sealed partial class CompendiumCanvas
     {
         _mode = DragMode.None;
         _dragId = null;
+        _elementTarget = null;
+        _elementCard = null;
+        _elementId = null;
         _guides.Clear();
         if (IsMouseCaptured)
         {
@@ -464,6 +646,53 @@ public sealed partial class CompendiumCanvas
         }
 
         InvalidateVisual();
+    }
+
+    private void UpdateElementAdorner()
+    {
+        ClearElementAdorner();
+        if (!IsEditing || SelectedElementCard is null || SelectedElementId is null)
+        {
+            return;
+        }
+
+        var target = FindElementTarget(SelectedElementCard, SelectedElementId);
+        if (target is null)
+        {
+            return;
+        }
+
+        var layer = AdornerLayer.GetAdornerLayer(target);
+        if (layer is null)
+        {
+            return;
+        }
+
+        _elementAdorner = new ElementSelectionAdorner(target);
+        _elementAdornerLayer = layer;
+        layer.Add(_elementAdorner);
+    }
+
+    private void ClearElementAdorner()
+    {
+        if (_elementAdorner is not null && _elementAdornerLayer is not null)
+        {
+            _elementAdornerLayer.Remove(_elementAdorner);
+        }
+
+        _elementAdorner = null;
+        _elementAdornerLayer = null;
+    }
+
+    internal static void ApplyElementOffset(FrameworkElement element, double x, double y)
+    {
+        if (Math.Abs(x) < 0.01 && Math.Abs(y) < 0.01)
+        {
+            element.ClearValue(UIElement.RenderTransformProperty);
+            return;
+        }
+
+        element.RenderTransform = new TranslateTransform(x, y);
     }
 
     private static double MinCardWidth(string id) => id switch
@@ -492,13 +721,49 @@ public sealed partial class CompendiumCanvas
         SW,
         W,
         Move,
+        ElementMove,
     }
+
+    private readonly record struct ElementHit(FrameworkElement Target, string Card, string Element);
 
     private readonly record struct GuideLine(bool Vertical, double Position);
 }
 
-public sealed class LayoutEditEventArgs(string id, CompendiumLayout layout, bool finished) : EventArgs
+internal sealed class ElementSelectionAdorner : Adorner
 {
+    private static readonly Pen BorderPen = CreatePen();
+
+    public ElementSelectionAdorner(UIElement adornedElement) : base(adornedElement)
+    {
+        IsHitTestVisible = false;
+    }
+
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        var size = AdornedElement.RenderSize;
+        if (size.Width <= 0 || size.Height <= 0)
+        {
+            return;
+        }
+
+        var rect = new Rect(1.5, 1.5, Math.Max(0, size.Width - 3), Math.Max(0, size.Height - 3));
+        drawingContext.DrawRectangle(null, BorderPen, rect);
+    }
+
+    private static Pen CreatePen()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(232, 137, 60));
+        brush.Freeze();
+        var pen = new Pen(brush, 1.5)
+        {
+            DashStyle = new DashStyle([3, 2], 0),
+        };
+        pen.Freeze();
+        return pen;
+    }
+}
+
+public sealed class LayoutEditEventArgs(string id, CompendiumLayout layout, bool finished) : EventArgs{
     public string Id { get; } = id;
 
     public CompendiumLayout Layout { get; } = layout;

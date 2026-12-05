@@ -199,6 +199,14 @@
 
                         <Border Height="1" Background="#3A3A3A" Margin="0,2,0,10" />
 
+                        <TextBlock Text="卡内元素位置（直接拖）" Foreground="#8A8A8A" FontSize="11" />
+                        <TextBlock Text="在预览里点住按钮、雷达、文字或 chip 拖动；选中卡片后再拖空白处仍是移动卡片。"
+                                   Foreground="#6F6F6F" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,6" />
+                        <TextBlock x:Name="ElementPosText" Text="未选中卡内元素" Foreground="#8FD18F"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <Button Content="重置选中元素位置" Style="{StaticResource ToolButton}"
+                                Click="OnResetElement" HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+
                         <TextBlock Text="卡内元素样式（全局）" Foreground="#8A8A8A" FontSize="11" />
                         <TextBlock Text="选择卡片里的按钮/雷达/文字，修改后所有实例一起变。"
                                    Foreground="#6F6F6F" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,8" />

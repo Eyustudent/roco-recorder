@@ -242,6 +242,56 @@ public partial class LayoutEditorWindow : Window
             .FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase));
         _suppress = false;
         UpdateInspector();
+        UpdateElementPosition();
+    }
+
+    private void UpdateElementPosition()
+    {
+        var canvas = Preview.LayoutCanvas;
+        if (canvas.SelectedElementCard is not { } card || canvas.SelectedElementId is not { } element)
+        {
+            ElementPosText.Text = "未选中卡内元素";
+            return;
+        }
+
+        var placement = _layout.FindElement(card, element);
+        ElementPosText.Text = placement is null
+            ? $"{card} / {element}  X=0 Y=0"
+            : $"{card} / {element}  X={placement.X:0} Y={placement.Y:0}";
+    }
+
+    public void MoveElementForTest(string card, string element, double x, double y)
+    {
+        Preview.LayoutCanvas.MoveElementForTest(card, element, x, y);
+        Preview.ApplyElementOffsets();
+        UpdateElementPosition();
+    }
+
+    public string ElementOffsetForTest(string card, string element)
+    {
+        var placement = _layout.FindElement(card, element);
+        return placement is null ? "" : $"{placement.X:0},{placement.Y:0}";
+    }
+
+    public string SelectedElementForTest => Preview.SelectedElementNameForTest ?? "";
+
+    public string RadarTransformForTest => Preview.RadarTransformForTest;
+
+    public bool HasElementTargetForTest(string card, string element) =>
+        Preview.HasElementTargetForTest(card, element);
+
+    private void OnResetElement(object sender, RoutedEventArgs e)
+    {
+        var canvas = Preview.LayoutCanvas;
+        if (canvas.SelectedElementCard is not { } card || canvas.SelectedElementId is not { } element)
+        {
+            return;
+        }
+
+        PushUndo();
+        canvas.ResetElement(card, element);
+        Preview.ApplyElementOffsets();
+        UpdateElementPosition();
     }
 
     private void RefreshCards()
