@@ -551,11 +551,12 @@ public partial class LayoutEditorWindow : Window
     private List<DesignLayer> BuildLayers()
     {
         var layers = new List<DesignLayer>();
-        foreach (var item in _layout.ItemsFor(_page))
+        foreach (var item in _layout.ItemsFor(_page).OrderByDescending(i => i.Z))
         {
             var card = new DesignLayer
             {
                 CardId = item.Id,
+                Kind = item.Kind,
                 Label = Labels.TryGetValue(item.Id, out var label) ? label : item.Id,
                 Detail = $"{item.W:0}×{item.H:0} · Z{item.Z}" +
                          (item.Visible ? "" : " · 隐藏") +
@@ -679,6 +680,120 @@ public partial class LayoutEditorWindow : Window
     }
 
     private void OnUndo(object sender, RoutedEventArgs e) => Undo();
+
+    private DesignLayer? CurrentLayer => LayerTree.SelectedItem as DesignLayer;
+
+    private void OnRenameLayer(object sender, RoutedEventArgs e)
+    {
+        var layer = CurrentLayer;
+        if (layer?.ElementId is not null || layer?.CardId is null)
+        {
+            return;
+        }
+
+        var item = _layout.Find(layer.CardId, _page);
+        if (item is null || item.Kind == "card")
+        {
+            MessageBox.Show(this, "内置图层使用固定名称，不能重命名。", "图层",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var name = PromptDialog.Ask(this, "重命名图层", "图层名称", layer.Label);
+        if (string.IsNullOrWhiteSpace(name) || string.Equals(name, layer.Label, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (_layout.ItemsFor(_page).Any(other => !ReferenceEquals(other, item) &&
+                                                 string.Equals(other.Id, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(this, "同一页面已有同名图层。", "图层",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        PushUndo();
+        item.Id = name.Trim();
+        _selected = item.Id;
+        RefreshCards();
+        Preview.ApplyLayoutForTest(_layout);
+    }
+
+    private void OnRaiseLayer(object sender, RoutedEventArgs e) => ShiftLayer(1);
+
+    private void OnLowerLayer(object sender, RoutedEventArgs e) => ShiftLayer(-1);
+
+    private void ShiftLayer(int delta)
+    {
+        var layer = CurrentLayer;
+        if (layer?.ElementId is not null || layer?.CardId is null)
+        {
+            return;
+        }
+
+        var item = _layout.Find(layer.CardId, _page);
+        if (item is null)
+        {
+            return;
+        }
+
+        PushUndo();
+        item.Z = Math.Clamp(item.Z + delta, 0, 99);
+        RefreshCards();
+        SelectLayerNode(item.Id, null);
+        Preview.ApplyLayoutForTest(_layout);
+    }
+
+    private void OnDeleteLayer(object sender, RoutedEventArgs e)
+    {
+        var layer = CurrentLayer;
+        if (layer is null)
+        {
+            return;
+        }
+
+        PushUndo();
+        if (layer.ElementId is not null && layer.CardId is not null)
+        {
+            Preview.SelectLayoutElement(layer.CardId, layer.ElementId);
+            Preview.DeleteSelectedElement();
+            return;
+        }
+
+        if (layer.CardId is null)
+        {
+            return;
+        }
+
+        var item = _layout.Find(layer.CardId, _page);
+        if (item is null)
+        {
+            return;
+        }
+
+        if (item.Kind == "card")
+        {
+            // 内置卡片不删除，隐藏后可通过“重置全部”恢复。
+            item.Visible = false;
+        }
+        else
+        {
+            if (_page == "list")
+            {
+                _layout.ListItems.Remove(item);
+            }
+            else
+            {
+                _layout.Items.Remove(item);
+            }
+        }
+
+        _selected = null;
+        RefreshCards();
+        Preview.ApplyLayoutForTest(_layout);
+        UpdateInspector();
+    }
 
     private bool Undo()
     {
@@ -1116,6 +1231,8 @@ public partial class LayoutEditorWindow : Window
         public string? CardId { get; init; }
 
         public string? ElementId { get; init; }
+
+        public string Kind { get; init; } = "card";
 
         public string Label { get; init; } = "";
 

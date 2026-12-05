@@ -95,6 +95,15 @@
                     <TreeView x:Name="LayerTree" Background="Transparent" BorderThickness="0"
                               SelectedItemChanged="OnLayerSelected"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <TreeView.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="重命名自定义图层…" Click="OnRenameLayer" />
+                                <MenuItem Header="上移一层" Click="OnRaiseLayer" />
+                                <MenuItem Header="下移一层" Click="OnLowerLayer" />
+                                <Separator />
+                                <MenuItem Header="删除（内置图层隐藏）" Click="OnDeleteLayer" />
+                            </ContextMenu>
+                        </TreeView.ContextMenu>
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem">
                                 <Setter Property="IsExpanded" Value="True" />
