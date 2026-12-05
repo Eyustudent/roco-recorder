@@ -23,6 +23,31 @@ public partial class LayoutEditorWindow : Window
         ["source"] = "来源",
     };
 
+    private static readonly Dictionary<string, (string Id, string Label)[]> ElementLabels =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["list"] = [("list", "物种列表")],
+            ["hero"] =
+            [
+                ("back", "返回图鉴"),
+                ("badge", "编号角标"),
+                ("icon", "立绘"),
+                ("prev", "上一个"),
+                ("next", "下一个"),
+                ("name", "名称"),
+                ("dex", "编号"),
+                ("types", "属性徽章"),
+                ("description", "描述"),
+                ("radar", "六边形雷达"),
+                ("total", "总种族值"),
+            ],
+            ["abilities"] = [("abilities", "特性内容")],
+            ["evolution"] = [("evolution", "进化链")],
+            ["variants"] = [("variants", "形态 / 变体")],
+            ["skills"] = [("skills", "技能池")],
+            ["source"] = [("source", "来源")],
+        };
+
     private static readonly JsonSerializerOptions SnapshotOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -38,6 +63,7 @@ public partial class LayoutEditorWindow : Window
     private string _page = "list";
     private string _elementTag = "button";
     private bool _suppress;
+    private List<DesignLayer> _layers = [];
 
     public LayoutEditorWindow(StudioWorkspace workspace, string? layoutPath = null)
     {
@@ -204,10 +230,10 @@ public partial class LayoutEditorWindow : Window
 
     public int UndoDepthForTest => _undo.Count;
 
-    public double CardListWidthForTest => CardList.ActualWidth;
+    public double CardListWidthForTest => LayerTree.ActualWidth;
 
     public double FirstItemWidthForTest =>
-        CardList.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem item ? item.ActualWidth : -1;
+        LayerTree.ItemContainerGenerator.ContainerFromIndex(0) is TreeViewItem item ? item.ActualWidth : -1;
 
     public string RectForTest(string id)
     {
@@ -322,7 +348,7 @@ public partial class LayoutEditorWindow : Window
 
     private void SwitchPage(string page)
     {
-        if (Preview is null || CardList is null)
+        if (Preview is null || LayerTree is null)
         {
             return;
         }
@@ -366,24 +392,33 @@ public partial class LayoutEditorWindow : Window
         encoder.Save(stream);
     }
 
-    private void OnCardSelected(object sender, SelectionChangedEventArgs e)
+    private void OnLayerSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (_suppress || CardList.SelectedItem is not LayoutCardRow row)
+        if (_suppress || e.NewValue is not DesignLayer layer)
         {
             return;
         }
 
-        SelectCard(row.Id);
+        if (layer.ElementId is { } element && layer.CardId is { } card)
+        {
+            _selected = card;
+            Preview.SelectLayoutElement(card, element);
+            UpdateInspector();
+            UpdateElementPosition();
+            return;
+        }
+
+        if (layer.CardId is { } cardId)
+        {
+            SelectCard(cardId);
+        }
     }
 
     private void SelectCard(string id)
     {
         _selected = id;
         Preview.SelectLayoutCard(id);
-        _suppress = true;
-        CardList.SelectedItem = CardList.Items.OfType<LayoutCardRow>()
-            .FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase));
-        _suppress = false;
+        SelectLayerNode(id, null);
         UpdateInspector();
         Preview.LayoutCanvas.Focus();
     }
@@ -396,12 +431,59 @@ public partial class LayoutEditorWindow : Window
         }
 
         _selected = id;
-        _suppress = true;
-        CardList.SelectedItem = CardList.Items.OfType<LayoutCardRow>()
-            .FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase));
-        _suppress = false;
+        var element = Preview.SelectedElementNameForTest;
+        var card = Preview.LayoutCanvas.SelectedElementCard;
+        SelectLayerNode(id, card is null ? null : element?.Split('/').LastOrDefault());
         UpdateInspector();
         UpdateElementPosition();
+    }
+
+    private void SelectLayerNode(string? card, string? element)
+    {
+        if (card is null)
+        {
+            return;
+        }
+
+        var target = _layers
+            .SelectMany(root => new[] { root }.Concat(root.Children))
+            .FirstOrDefault(node => string.Equals(node.CardId, card, StringComparison.OrdinalIgnoreCase)
+                                    && string.Equals(node.ElementId, element, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+        {
+            return;
+        }
+
+        _suppress = true;
+        LayerTree.UpdateLayout();
+        var container = FindContainer(LayerTree, target);
+        if (container is not null)
+        {
+            container.IsSelected = true;
+            container.BringIntoView();
+        }
+        _suppress = false;
+    }
+
+    private static TreeViewItem? FindContainer(ItemsControl parent, object item)
+    {
+        if (parent.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem direct)
+        {
+            return direct;
+        }
+
+        foreach (var child in parent.Items)
+        {
+            if (parent.ItemContainerGenerator.ContainerFromItem(child) is TreeViewItem container)
+            {
+                if (FindContainer(container, item) is { } nested)
+                {
+                    return nested;
+                }
+            }
+        }
+
+        return null;
     }
 
     private void UpdateElementPosition()
@@ -457,15 +539,57 @@ public partial class LayoutEditorWindow : Window
     {
         _suppress = true;
         var selected = _selected;
-        CardList.ItemsSource = _layout.ItemsFor(_page).Select(item => new LayoutCardRow(
-            item.Id,
-            Labels.TryGetValue(item.Id, out var label) ? label : item.Id,
-            $"{item.W:0}×{item.H:0} · Z{item.Z}" +
-            (item.Visible ? "" : " · 隐藏") +
-            (item.Locked ? " · 锁定" : ""))).ToList();
-        CardList.SelectedItem = CardList.Items.OfType<LayoutCardRow>()
-            .FirstOrDefault(row => string.Equals(row.Id, selected, StringComparison.OrdinalIgnoreCase));
+        _layers = BuildLayers();
+        LayerTree.ItemsSource = _layers;
         _suppress = false;
+        if (selected is not null)
+        {
+            SelectLayerNode(selected, null);
+        }
+    }
+
+    private List<DesignLayer> BuildLayers()
+    {
+        var layers = new List<DesignLayer>();
+        foreach (var item in _layout.ItemsFor(_page))
+        {
+            var card = new DesignLayer
+            {
+                CardId = item.Id,
+                Label = Labels.TryGetValue(item.Id, out var label) ? label : item.Id,
+                Detail = $"{item.W:0}×{item.H:0} · Z{item.Z}" +
+                         (item.Visible ? "" : " · 隐藏") +
+                         (item.Locked ? " · 锁定" : ""),
+            };
+
+            if (ElementLabels.TryGetValue(item.Id, out var elements))
+            {
+                foreach (var element in elements)
+                {
+                    if (!Preview.HasElementTargetForTest(item.Id, element.Id))
+                    {
+                        continue;
+                    }
+
+                    var placement = _layout.FindElement(item.Id, element.Id);
+                    card.Children.Add(new DesignLayer
+                    {
+                        CardId = item.Id,
+                        ElementId = element.Id,
+                        Label = element.Label,
+                        Detail = placement is null
+                            ? "偏移 0,0"
+                            : $"偏移 {placement.X:0},{placement.Y:0}" +
+                              (placement.Rotation == 0 ? "" : $" · 旋转 {placement.Rotation:0}°") +
+                              (Math.Abs(placement.Scale - 1) < 0.001 ? "" : $" · 缩放 {placement.Scale:0.00}×"),
+                    });
+                }
+            }
+
+            layers.Add(card);
+        }
+
+        return layers;
     }
 
     private void UpdateInspector()
@@ -987,5 +1111,16 @@ public partial class LayoutEditorWindow : Window
 
     private void Log(string message) => BottomText.Text = message;
 
-    private sealed record LayoutCardRow(string Id, string Label, string Detail);
+    public sealed class DesignLayer
+    {
+        public string? CardId { get; init; }
+
+        public string? ElementId { get; init; }
+
+        public string Label { get; init; } = "";
+
+        public string Detail { get; init; } = "";
+
+        public List<DesignLayer> Children { get; } = [];
+    }
 }

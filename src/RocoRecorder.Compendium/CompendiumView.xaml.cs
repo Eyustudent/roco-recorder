@@ -66,6 +66,8 @@ public partial class CompendiumView : UserControl
 
     public void SelectLayoutCard(string id) => CanvasHost.Select(id);
 
+    public void SelectLayoutElement(string card, string element) => CanvasHost.SelectElement(card, element);
+
     public Rect GetLayoutSlot(string id)
     {
         var child = CanvasHost.Children.OfType<FrameworkElement>()
