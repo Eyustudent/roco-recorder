@@ -356,6 +356,35 @@ public partial class ShellWindow : Window
 
     public void CompendiumCompareClearForTest() => Compendium.CompareClearForTest();
 
+    public int CompendiumToggleSpiritFavoriteForTest(string id) =>
+        Compendium.ToggleSpiritFavoriteForTest(id);
+
+    public int CompendiumToggleSkillFavoriteForTest(string id) =>
+        Compendium.ToggleSkillFavoriteForTest(id);
+
+    public int CompendiumFavoriteSpiritCountForTest => Compendium.FavoriteSpiritCountForTest;
+
+    public int CompendiumFavoriteSkillCountForTest => Compendium.FavoriteSkillCountForTest;
+
+    public int CompendiumRecentSpiritCountForTest => Compendium.RecentSpiritCountForTest;
+
+    public int CompendiumRecentSkillCountForTest => Compendium.RecentSkillCountForTest;
+
+    public string CompendiumFavoriteSpiritGroupForTest(string id) =>
+        Compendium.FavoriteSpiritGroupForTest(id);
+
+    public string CompendiumFavoriteSkillGroupForTest(string id) =>
+        Compendium.FavoriteSkillGroupForTest(id);
+
+    public void CompendiumSetSpiritFavoriteGroupForTest(string id, string group) =>
+        Compendium.SetSpiritFavoriteGroupForTest(id, group);
+
+    public int CompendiumSetScopeForTest(string scope) => Compendium.SetScopeForTest(scope);
+
+    public int CompendiumSetSkillScopeForTest(string scope) => Compendium.SetSkillScopeForTest(scope);
+
+    public void CompendiumClearFavoritesForTest() => Compendium.ClearFavoritesForTest();
+
     public string CompendiumLayoutModeForTest => Compendium.LayoutModeForTest;
 
     public int CompendiumLayoutCardCountForTest => Compendium.LayoutCardCountForTest;

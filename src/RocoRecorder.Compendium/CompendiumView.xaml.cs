@@ -33,6 +33,10 @@ public partial class CompendiumView : UserControl
     private readonly Dictionary<(string Label, int Index), string> _compareValues = [];
     private int _compareCommonCount;
     private readonly List<int> _compareUniqueCounts = [];
+    private FavoritesState _favorites = new();
+    private string _scope = "all";
+    private string _skillScope = "all";
+    private bool _suppressFavoriteEvent;
 
     private CompendiumSnapshot _snapshot = new(null, "未加载", null);
     private CompendiumCatalog? _catalog;
@@ -42,9 +46,14 @@ public partial class CompendiumView : UserControl
     public CompendiumView()
     {
         InitializeComponent();
+        _favorites = FavoritesStore.Load();
         _suppressFilterEvent = true;
         SortFilter.SelectedIndex = 0;
+        ScopeFilter.SelectedIndex = 0;
         _suppressFilterEvent = false;
+        _suppressSkillFilterEvent = true;
+        SkillScopeFilter.SelectedIndex = 0;
+        _suppressSkillFilterEvent = false;
         CompendiumTheme.Apply(this, ThemeStore.Load());
         CanvasHost.Layout = LayoutStore.Load();
         CanvasHost.LayoutEdited += (_, e) =>
@@ -366,6 +375,8 @@ public partial class CompendiumView : UserControl
                 Type2Brush = TypePalette.Brush(types.ElementAtOrDefault(1)),
                 Type2Visibility = types.Count > 1 ? Visibility.Visible : Visibility.Collapsed,
                 IsCompared = compareIds.Contains(spirit.Id),
+                IsFavorite = _favorites.IsSpiritFavorite(spirit.Id),
+                FavoriteGroup = _favorites.GroupOfSpirit(spirit.Id),
             });
         }
 
@@ -443,6 +454,8 @@ public partial class CompendiumView : UserControl
                     PowerText = skill.Power?.ToString() ?? "—",
                     CostText = skill.Cost?.ToString() ?? "—",
                     Text = string.IsNullOrWhiteSpace(skill.Text) ? "—" : skill.Text.Trim(),
+                    IsFavorite = _favorites.IsSkillFavorite(skill.Id),
+                    FavoriteGroup = _favorites.GroupOfSkill(skill.Id),
                 });
             }
         }
@@ -711,12 +724,23 @@ public partial class CompendiumView : UserControl
         var type = TypeFilter.SelectedItem as string;
         var filterType = string.IsNullOrWhiteSpace(type) || type == "全部属性" ? null : type;
         _sort = SelectedSort();
+        _scope = SelectedScope();
 
         _filteredRows.Clear();
         foreach (var row in _rows)
         {
             if (filterType is not null &&
                 !(row.Spirit.Types ?? []).Contains(filterType, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            if (_scope == "favorites" && !row.IsFavorite)
+            {
+                continue;
+            }
+
+            if (_scope == "recent" && !_favorites.RecentSpirits.Contains(row.Spirit.Id, StringComparer.Ordinal))
             {
                 continue;
             }
@@ -730,19 +754,54 @@ public partial class CompendiumView : UserControl
             _filteredRows.Add(row);
         }
 
-        SortRows(_filteredRows);
+        if (_scope == "recent")
+        {
+            SortRowsByRecent(_filteredRows);
+        }
+        else
+        {
+            SortRows(_filteredRows);
+        }
 
+        SpiritList.ItemsSource = null;
         SpiritList.ItemsSource = _filteredRows;
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         CountText.Text = $"匹配 {_filteredRows.Count} / 总数 {_rows.Count}";
-        CountText.ToolTip = $"{_snapshot.SpeciesCount} 个物种 · {_snapshot.SpiritCount} 条形态 · {_snapshot.SkillCount} 技能";
+        CountText.ToolTip = $"{_snapshot.SpeciesCount} 个物种 · {_snapshot.SpiritCount} 条形态 · {_snapshot.SkillCount} 技能" +
+                            $"\n收藏 {_favorites.Spirits.Count} · 最近 {_favorites.RecentSpirits.Count}";
+        ScopeFilter.ToolTip = $"收藏 {_favorites.Spirits.Count} 只 · 最近 {_favorites.RecentSpirits.Count} 只";
 
+        ListEmptyText.Text = _scope switch
+        {
+            "favorites" => "还没有收藏的宠物；点行尾 ☆ 即可收藏。",
+            "recent" => "还没有最近查看的宠物。",
+            _ => "没有符合条件的宠物，试试清空搜索或切换属性。",
+        };
         ListEmptyText.Visibility = _filteredRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyHint.Visibility = Visibility.Collapsed;
     }
 
     private string SelectedSort() =>
         SortFilter.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "dex-asc";
+
+    private string SelectedScope() =>
+        ScopeFilter.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "all";
+
+    private string SelectedSkillScope() =>
+        SkillScopeFilter.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "all";
+
+    private void SortRowsByRecent(List<SpiritRow> rows)
+    {
+        var order = _favorites.RecentSpirits
+            .Select((id, index) => (id, index))
+            .ToDictionary(pair => pair.id, pair => pair.index, StringComparer.Ordinal);
+        rows.Sort((left, right) =>
+        {
+            var leftIndex = order.TryGetValue(left.Spirit.Id, out var leftValue) ? leftValue : int.MaxValue;
+            var rightIndex = order.TryGetValue(right.Spirit.Id, out var rightValue) ? rightValue : int.MaxValue;
+            return leftIndex.CompareTo(rightIndex);
+        });
+    }
 
     private void SortRows(List<SpiritRow> rows)
     {
@@ -796,6 +855,7 @@ public partial class CompendiumView : UserControl
         _suppressFilterEvent = true;
         SearchBox.Text = "";
         TypeFilter.SelectedIndex = 0;
+        ScopeFilter.SelectedIndex = 0;
         _suppressFilterEvent = false;
         ApplyFilter();
     }
@@ -1525,6 +1585,8 @@ public partial class CompendiumView : UserControl
     private void OpenSkill(Skill skill)
     {
         _currentSkill = skill;
+        RecordSkillRecent(skill.Id);
+        UpdateSkillFavoriteUi();
         SkillNameText.Text = skill.Name;
         SkillMetaText.Text = $"技能 ID：{skill.Id}";
         SkillTypeText.Text = string.IsNullOrWhiteSpace(skill.Type) ? "未知" : skill.Type;
@@ -1636,6 +1698,7 @@ public partial class CompendiumView : UserControl
         SkillSearchBox.Text = "";
         SkillTypeFilter.SelectedIndex = 0;
         SkillCategoryFilter.SelectedIndex = 0;
+        SkillScopeFilter.SelectedIndex = 0;
         _suppressSkillFilterEvent = false;
         ApplySkillFilter();
     }
@@ -1647,6 +1710,7 @@ public partial class CompendiumView : UserControl
         var category = SkillCategoryFilter.SelectedItem as string;
         var filterType = string.IsNullOrWhiteSpace(type) || type == "全部属性" ? null : type;
         var filterCategory = string.IsNullOrWhiteSpace(category) || category == "全部类别" ? null : category;
+        _skillScope = SelectedSkillScope();
 
         _filteredSkillRows.Clear();
         foreach (var row in _skillRows)
@@ -1661,6 +1725,16 @@ public partial class CompendiumView : UserControl
                 continue;
             }
 
+            if (_skillScope == "favorites" && !row.IsFavorite)
+            {
+                continue;
+            }
+
+            if (_skillScope == "recent" && !_favorites.RecentSkills.Contains(row.Skill.Id, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
             if (keyword.Length > 0 &&
                 !row.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) &&
                 !row.Text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
@@ -1671,10 +1745,334 @@ public partial class CompendiumView : UserControl
             _filteredSkillRows.Add(row);
         }
 
+        if (_skillScope == "recent")
+        {
+            var order = _favorites.RecentSkills
+                .Select((id, index) => (id, index))
+                .ToDictionary(pair => pair.id, pair => pair.index, StringComparer.Ordinal);
+            _filteredSkillRows.Sort((left, right) =>
+            {
+                var leftIndex = order.TryGetValue(left.Skill.Id, out var leftValue) ? leftValue : int.MaxValue;
+                var rightIndex = order.TryGetValue(right.Skill.Id, out var rightValue) ? rightValue : int.MaxValue;
+                return leftIndex.CompareTo(rightIndex);
+            });
+        }
+
+        SkillList.ItemsSource = null;
         SkillList.ItemsSource = _filteredSkillRows;
         SkillSearchHint.Visibility = SkillSearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         SkillListCountText.Text = $"匹配 {_filteredSkillRows.Count} / 总数 {_skillRows.Count}";
+        SkillListCountText.ToolTip = $"收藏 {_favorites.Skills.Count} · 最近 {_favorites.RecentSkills.Count}";
+        SkillScopeFilter.ToolTip = $"收藏 {_favorites.Skills.Count} 个 · 最近 {_favorites.RecentSkills.Count} 个";
+        SkillEmptyHint.Text = _skillScope switch
+        {
+            "favorites" => "还没有收藏的技能；点行尾 ☆ 即可收藏。",
+            "recent" => "还没有最近查看的技能。",
+            _ => "没有符合条件的技能。",
+        };
         SkillEmptyHint.Visibility = _filteredSkillRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnFavoritePreview(object sender, MouseButtonEventArgs e)
+    {
+        _suppressSpiritSelection = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => _suppressSpiritSelection = false));
+    }
+
+    private void OnSpiritFavoriteClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: SpiritRow row })
+        {
+            ToggleSpiritFavorite(row.Spirit.Id, row);
+        }
+    }
+
+    private void OnSkillFavoriteClick(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, SkillFavBtn))
+        {
+            if (_currentSkill is not null)
+            {
+                ToggleSkillFavorite(_currentSkill.Id);
+            }
+
+            return;
+        }
+
+        if (sender is Button { DataContext: SkillRow row })
+        {
+            ToggleSkillFavorite(row.Skill.Id, row);
+        }
+    }
+
+    private Spirit? FavoriteSpiritTarget =>
+        _currentSpirit is null ? null : _catalog?.FindSpecies(_currentSpirit) ?? _currentSpirit;
+
+    private void OnDetailFavoriteClick(object sender, RoutedEventArgs e)
+    {
+        if (FavoriteSpiritTarget is { } target)
+        {
+            ToggleSpiritFavorite(target.Id);
+        }
+    }
+
+    private void OnDetailFavGroupChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressFavoriteEvent || FavoriteSpiritTarget is not { } target ||
+            !_favorites.IsSpiritFavorite(target.Id) ||
+            DetailFavGroup.SelectedItem is not ComboBoxItem { Tag: string group })
+        {
+            return;
+        }
+
+        _favorites.SpiritGroups[target.Id] = group;
+        FavoritesStore.Save(_favorites);
+        var row = _rows.FirstOrDefault(candidate => candidate.Spirit.Id == target.Id);
+        if (row is not null)
+        {
+            row.FavoriteGroup = group;
+        }
+
+        DetailFavBtn.ToolTip = $"已收藏 · {group}";
+    }
+
+    private void OnSkillFavGroupChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressFavoriteEvent || _currentSkill is null ||
+            !_favorites.IsSkillFavorite(_currentSkill.Id) ||
+            SkillFavGroup.SelectedItem is not ComboBoxItem { Tag: string group })
+        {
+            return;
+        }
+
+        _favorites.SkillGroups[_currentSkill.Id] = group;
+        FavoritesStore.Save(_favorites);
+        var row = _skillRows.FirstOrDefault(candidate => candidate.Skill.Id == _currentSkill.Id);
+        if (row is not null)
+        {
+            row.FavoriteGroup = group;
+        }
+
+        SkillFavBtn.ToolTip = $"已收藏 · {group}";
+    }
+
+    private void ToggleSpiritFavorite(string id, SpiritRow? source = null)
+    {
+        if (_favorites.IsSpiritFavorite(id))
+        {
+            _favorites.Spirits.RemoveAll(value => string.Equals(value, id, StringComparison.Ordinal));
+            _favorites.SpiritGroups.Remove(id);
+        }
+        else
+        {
+            _favorites.Spirits.Add(id);
+            _favorites.SpiritGroups[id] = FavoritesStore.DefaultGroup;
+        }
+
+        foreach (var row in _rows.Where(row => row.Spirit.Id == id))
+        {
+            row.IsFavorite = _favorites.IsSpiritFavorite(id);
+            row.FavoriteGroup = _favorites.GroupOfSpirit(id);
+        }
+
+        FavoritesStore.Save(_favorites);
+        UpdateDetailFavoriteUi();
+
+        if (_scope is "favorites" or "recent")
+        {
+            ApplyFilter();
+        }
+    }
+
+    private void ToggleSkillFavorite(string id, SkillRow? source = null)
+    {
+        if (_favorites.IsSkillFavorite(id))
+        {
+            _favorites.Skills.RemoveAll(value => string.Equals(value, id, StringComparison.Ordinal));
+            _favorites.SkillGroups.Remove(id);
+        }
+        else
+        {
+            _favorites.Skills.Add(id);
+            _favorites.SkillGroups[id] = FavoritesStore.DefaultGroup;
+        }
+
+        foreach (var row in _skillRows.Where(row => row.Skill.Id == id))
+        {
+            row.IsFavorite = _favorites.IsSkillFavorite(id);
+            row.FavoriteGroup = _favorites.GroupOfSkill(id);
+        }
+
+        FavoritesStore.Save(_favorites);
+        UpdateSkillFavoriteUi();
+
+        if (_skillScope is "favorites" or "recent")
+        {
+            ApplySkillFilter();
+        }
+    }
+
+    private void UpdateDetailFavoriteUi()
+    {
+        if (FavoriteSpiritTarget is not { } target)
+        {
+            return;
+        }
+
+        var favorite = _favorites.IsSpiritFavorite(target.Id);
+        var group = _favorites.GroupOfSpirit(target.Id);
+        DetailFavBtn.Content = favorite ? "★ 已收藏" : "☆ 收藏";
+        DetailFavBtn.ToolTip = favorite ? $"已收藏 · {group}" : "收藏这只精灵";
+        DetailFavGroup.Visibility = favorite ? Visibility.Visible : Visibility.Collapsed;
+        SelectFavoriteGroup(DetailFavGroup, group);
+    }
+
+    private void UpdateSkillFavoriteUi()
+    {
+        if (_currentSkill is null)
+        {
+            return;
+        }
+
+        var favorite = _favorites.IsSkillFavorite(_currentSkill.Id);
+        var group = _favorites.GroupOfSkill(_currentSkill.Id);
+        SkillFavBtn.Content = favorite ? "★ 已收藏" : "☆ 收藏";
+        SkillFavBtn.ToolTip = favorite ? $"已收藏 · {group}" : "收藏这个技能";
+        SkillFavGroup.Visibility = favorite ? Visibility.Visible : Visibility.Collapsed;
+        SelectFavoriteGroup(SkillFavGroup, group);
+    }
+
+    private void SelectFavoriteGroup(ComboBox combo, string group)
+    {
+        _suppressFavoriteEvent = true;
+        combo.SelectedIndex = 0;
+        foreach (var item in combo.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, group, StringComparison.Ordinal))
+            {
+                combo.SelectedItem = item;
+                break;
+            }
+        }
+
+        _suppressFavoriteEvent = false;
+    }
+
+    private void RecordSpiritRecent(string id)
+    {
+        _favorites.RecentSpirits.RemoveAll(value => string.Equals(value, id, StringComparison.Ordinal));
+        _favorites.RecentSpirits.Insert(0, id);
+        if (_favorites.RecentSpirits.Count > FavoritesStore.RecentLimit)
+        {
+            _favorites.RecentSpirits.RemoveRange(
+                FavoritesStore.RecentLimit,
+                _favorites.RecentSpirits.Count - FavoritesStore.RecentLimit);
+        }
+
+        FavoritesStore.Save(_favorites);
+    }
+
+    private void RecordSkillRecent(string id)
+    {
+        _favorites.RecentSkills.RemoveAll(value => string.Equals(value, id, StringComparison.Ordinal));
+        _favorites.RecentSkills.Insert(0, id);
+        if (_favorites.RecentSkills.Count > FavoritesStore.RecentLimit)
+        {
+            _favorites.RecentSkills.RemoveRange(
+                FavoritesStore.RecentLimit,
+                _favorites.RecentSkills.Count - FavoritesStore.RecentLimit);
+        }
+
+        FavoritesStore.Save(_favorites);
+    }
+
+    public int ToggleSpiritFavoriteForTest(string id)
+    {
+        ToggleSpiritFavorite(id);
+        return _favorites.Spirits.Count;
+    }
+
+    public int ToggleSkillFavoriteForTest(string id)
+    {
+        ToggleSkillFavorite(id);
+        return _favorites.Skills.Count;
+    }
+
+    public int FavoriteSpiritCountForTest => _favorites.Spirits.Count;
+
+    public int FavoriteSkillCountForTest => _favorites.Skills.Count;
+
+    public int RecentSpiritCountForTest => _favorites.RecentSpirits.Count;
+
+    public int RecentSkillCountForTest => _favorites.RecentSkills.Count;
+
+    public string FavoriteSpiritGroupForTest(string id) => _favorites.GroupOfSpirit(id);
+
+    public string FavoriteSkillGroupForTest(string id) => _favorites.GroupOfSkill(id);
+
+    public void SetSpiritFavoriteGroupForTest(string id, string group)
+    {
+        if (!_favorites.IsSpiritFavorite(id))
+        {
+            return;
+        }
+
+        _favorites.SpiritGroups[id] = group;
+        FavoritesStore.Save(_favorites);
+        var row = _rows.FirstOrDefault(candidate => candidate.Spirit.Id == id);
+        if (row is not null)
+        {
+            row.FavoriteGroup = group;
+        }
+    }
+
+    public int SetScopeForTest(string scope)
+    {
+        SelectScope(ScopeFilter, scope);
+        ApplyFilter();
+        return _filteredRows.Count;
+    }
+
+    public int SetSkillScopeForTest(string scope)
+    {
+        SelectScope(SkillScopeFilter, scope);
+        ApplySkillFilter();
+        return _filteredSkillRows.Count;
+    }
+
+    private static void SelectScope(ComboBox combo, string scope)
+    {
+        for (var index = 0; index < combo.Items.Count; index++)
+        {
+            if (combo.Items[index] is ComboBoxItem { Tag: string tag } &&
+                string.Equals(tag, scope, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedIndex = index;
+                return;
+            }
+        }
+    }
+
+    public void ClearFavoritesForTest()
+    {
+        _favorites = new FavoritesState();
+        FavoritesStore.Save(_favorites);
+        foreach (var row in _rows)
+        {
+            row.IsFavorite = false;
+            row.FavoriteGroup = FavoritesStore.DefaultGroup;
+        }
+
+        foreach (var row in _skillRows)
+        {
+            row.IsFavorite = false;
+            row.FavoriteGroup = FavoritesStore.DefaultGroup;
+        }
+
+        ApplyFilter();
+        ApplySkillFilter();
+        UpdateDetailFavoriteUi();
+        UpdateSkillFavoriteUi();
     }
 
     public string TabForTest => _tab;
@@ -1941,6 +2339,8 @@ public partial class CompendiumView : UserControl
 
         _currentSpirit = spirit;
         var species = _catalog.FindSpecies(spirit) ?? spirit;
+        RecordSpiritRecent(species.Id);
+        UpdateDetailFavoriteUi();
         DetailIcon.Source = IconPathConverter.Load(_snapshot.IconPath(spirit), 256);
         DexBadgeText.Text = $"NO.{spirit.DexNo:000}";
         NameText.Text = spirit.Name;
@@ -2244,7 +2644,11 @@ public partial class CompendiumView : UserControl
 /// <summary>列表行：只存展示所需的轻量字段，图标按路径延迟加载。</summary>
 public sealed class SpiritRow : INotifyPropertyChanged
 {
+    private static readonly Brush FavoriteOn = new SolidColorBrush(Color.FromRgb(0xE8, 0xB4, 0x5A));
+    private static readonly Brush FavoriteOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
     private bool _isCompared;
+    private bool _isFavorite;
+    private string _favoriteGroup = FavoritesStore.DefaultGroup;
 
     public required Spirit Spirit { get; init; }
 
@@ -2283,12 +2687,57 @@ public sealed class SpiritRow : INotifyPropertyChanged
         }
     }
 
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set
+        {
+            if (_isFavorite == value)
+            {
+                return;
+            }
+
+            _isFavorite = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFavorite)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteGlyph)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteBrush)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteTooltip)));
+        }
+    }
+
+    public string FavoriteGroup
+    {
+        get => _favoriteGroup;
+        set
+        {
+            if (string.Equals(_favoriteGroup, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _favoriteGroup = string.IsNullOrWhiteSpace(value) ? FavoritesStore.DefaultGroup : value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteGroup)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteTooltip)));
+        }
+    }
+
+    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
+
+    public Brush FavoriteBrush => IsFavorite ? FavoriteOn : FavoriteOff;
+
+    public string FavoriteTooltip => IsFavorite ? $"已收藏 · {FavoriteGroup}" : "收藏这只精灵";
+
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 /// <summary>技能列表行：579 条技能一次性建轻量行，筛选只换 ItemsSource。</summary>
-public sealed class SkillRow
+public sealed class SkillRow : INotifyPropertyChanged
 {
+    private static readonly Brush FavoriteOn = new SolidColorBrush(Color.FromRgb(0xE8, 0xB4, 0x5A));
+    private static readonly Brush FavoriteOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
+    private bool _isFavorite;
+    private string _favoriteGroup = FavoritesStore.DefaultGroup;
+
     public required Skill Skill { get; init; }
 
     public required string Name { get; init; }
@@ -2304,6 +2753,48 @@ public sealed class SkillRow
     public required string CostText { get; init; }
 
     public required string Text { get; init; }
+
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set
+        {
+            if (_isFavorite == value)
+            {
+                return;
+            }
+
+            _isFavorite = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFavorite)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteGlyph)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteBrush)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteTooltip)));
+        }
+    }
+
+    public string FavoriteGroup
+    {
+        get => _favoriteGroup;
+        set
+        {
+            if (string.Equals(_favoriteGroup, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _favoriteGroup = string.IsNullOrWhiteSpace(value) ? FavoritesStore.DefaultGroup : value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteGroup)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteTooltip)));
+        }
+    }
+
+    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
+
+    public Brush FavoriteBrush => IsFavorite ? FavoriteOn : FavoriteOff;
+
+    public string FavoriteTooltip => IsFavorite ? $"已收藏 · {FavoriteGroup}" : "收藏这个技能";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 /// <summary>“谁会这招”行：形态 + 学习方式 + 等级。</summary>

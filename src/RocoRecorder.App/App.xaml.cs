@@ -1024,6 +1024,8 @@ public partial class App : Application
                 var assets = Path.Combine(root, "compendiumtest-assets");
                 Directory.CreateDirectory(assets);
                 SettingsStore.DirectoryOverride = Path.Combine(assets, "settings-compendium");
+                FavoritesStore.OverridePath = Path.Combine(assets, "favorites-test.json");
+                FavoritesStore.DeleteForTests();
 
                 main = new ShellWindow
                 {
@@ -1126,6 +1128,26 @@ public partial class App : Application
                 var compareClearCount = main.CompendiumCompareCountForTest;
 
                 main.CompendiumShowTabForTest("spirits");
+                main.CompendiumClearFiltersForTest();
+                var favoriteInitial = main.CompendiumFavoriteSpiritCountForTest;
+                var favoriteSpiritCount = main.CompendiumToggleSpiritFavoriteForTest("spirit-1");
+                var favoriteSpiritScope = main.CompendiumSetScopeForTest("favorites");
+                main.CompendiumSetSpiritFavoriteGroupForTest("spirit-1", "主力");
+                var favoriteSpiritGroup = main.CompendiumFavoriteSpiritGroupForTest("spirit-1");
+                var favoriteReloaded = FavoritesStore.Load();
+                var favoriteRecentScope = main.CompendiumSetScopeForTest("recent");
+                main.CompendiumSetScopeForTest("all");
+                main.CompendiumShowTabForTest("skills");
+                var favoriteSkillCount = main.CompendiumToggleSkillFavoriteForTest("skill-0001");
+                var favoriteSkillScope = main.CompendiumSetSkillScopeForTest("favorites");
+                var favoriteSkillGroup = main.CompendiumFavoriteSkillGroupForTest("skill-0001");
+                var recentSkillCount = main.CompendiumRecentSkillCountForTest;
+                main.CompendiumSetSkillScopeForTest("all");
+                main.CompendiumClearFavoritesForTest();
+                var favoriteCleared = main.CompendiumFavoriteSpiritCountForTest
+                                      + main.CompendiumFavoriteSkillCountForTest;
+
+                main.CompendiumShowTabForTest("spirits");
                 var clearedCount = main.CompendiumClearFiltersForTest();
 
                 var ok = species >= 460
@@ -1193,6 +1215,18 @@ public partial class App : Application
                          && compareCountAfterRemove == 1
                          && compareColumnsAfterRemove == 0
                          && compareClearCount == 0
+                         && favoriteInitial == 0
+                         && favoriteSpiritCount == 1
+                         && favoriteSpiritScope == 1
+                         && favoriteSpiritGroup == "主力"
+                         && favoriteReloaded.IsSpiritFavorite("spirit-1")
+                         && favoriteReloaded.GroupOfSpirit("spirit-1") == "主力"
+                         && favoriteRecentScope >= 1
+                         && favoriteSkillCount == 1
+                         && favoriteSkillScope == 1
+                         && favoriteSkillGroup == "默认"
+                         && recentSkillCount >= 1
+                         && favoriteCleared == 0
                          && clearedCount == 466;
 
                 result["species"] = species;
@@ -1258,6 +1292,18 @@ public partial class App : Application
                 result["compareCountAfterRemove"] = compareCountAfterRemove;
                 result["compareColumnsAfterRemove"] = compareColumnsAfterRemove;
                 result["compareClearCount"] = compareClearCount;
+                result["favoriteInitial"] = favoriteInitial;
+                result["favoriteSpiritCount"] = favoriteSpiritCount;
+                result["favoriteSpiritScope"] = favoriteSpiritScope;
+                result["favoriteSpiritGroup"] = favoriteSpiritGroup;
+                result["favoriteReloadedCount"] = favoriteReloaded.Spirits.Count;
+                result["favoriteReloadedGroup"] = favoriteReloaded.GroupOfSpirit("spirit-1");
+                result["favoriteRecentScope"] = favoriteRecentScope;
+                result["favoriteSkillCount"] = favoriteSkillCount;
+                result["favoriteSkillScope"] = favoriteSkillScope;
+                result["favoriteSkillGroup"] = favoriteSkillGroup;
+                result["recentSkillCount"] = recentSkillCount;
+                result["favoriteCleared"] = favoriteCleared;
                 result["clearedCount"] = clearedCount;
                 result["ok"] = ok;
                 code = ok ? 0 : 1;
@@ -1433,6 +1479,8 @@ public partial class App : Application
                     CountdownSeconds = 3,
                 };
                 Directory.CreateDirectory(settings.OutputDirectory);
+                FavoritesStore.OverridePath = Path.Combine(settings.OutputDirectory, "favorites-shot.json");
+                FavoritesStore.DeleteForTests();
 
                 var window = new ShellWindow
                 {
@@ -1514,6 +1562,34 @@ public partial class App : Application
                         window.CompendiumCompareFirstForTest(2);
                         window.CompendiumShowTabForTest("spirits");
                         await Task.Delay(400);
+                    }
+
+                    if (args.Contains("favorites:1"))
+                    {
+                        window.CompendiumClearFavoritesForTest();
+                        window.CompendiumToggleSpiritFavoriteForTest("spirit-1");
+                        window.CompendiumToggleSpiritFavoriteForTest("spirit-11");
+                        window.CompendiumShowTabForTest("spirits");
+                        window.CompendiumSetScopeForTest("favorites");
+                        await Task.Delay(500);
+                    }
+
+                    if (args.Contains("skillfavorites:1"))
+                    {
+                        window.CompendiumClearFavoritesForTest();
+                        window.CompendiumToggleSkillFavoriteForTest("skill-0001");
+                        window.CompendiumShowTabForTest("skills");
+                        window.CompendiumSetSkillScopeForTest("favorites");
+                        await Task.Delay(500);
+                    }
+
+                    if (args.Contains("favoritedetail:1"))
+                    {
+                        window.CompendiumClearFavoritesForTest();
+                        window.CompendiumToggleSpiritFavoriteForTest("spirit-1");
+                        window.CompendiumSetSpiritFavoriteGroupForTest("spirit-1", "主力");
+                        window.CompendiumSelectForTest("spirit-1");
+                        await Task.Delay(500);
                     }
                 }
 
