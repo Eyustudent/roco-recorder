@@ -32,6 +32,13 @@ public partial class StudioWindow : Window
         Log("Studio 启动（E7 卡内元素样式）");
     }
 
+    public StudioWindow(StudioWorkspace workspace) : this()
+    {
+        _initialWorkspace = workspace;
+    }
+
+    private readonly StudioWorkspace? _initialWorkspace;
+
     public int TreeSpeciesCountForTest { get; private set; }
 
     public int TreeVisibleCountForTest { get; private set; }
@@ -100,6 +107,12 @@ public partial class StudioWindow : Window
     {
         if (_workspace is not null)
         {
+            return;
+        }
+
+        if (_initialWorkspace is not null)
+        {
+            LoadWorkspace(_initialWorkspace.Root);
             return;
         }
 

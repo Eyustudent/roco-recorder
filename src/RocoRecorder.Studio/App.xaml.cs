@@ -92,7 +92,13 @@ public partial class App : Application
             return;
         }
 
-        var window = new StudioWindow();
+        if (e.Args.Contains("--shelltest"))
+        {
+            RunShellTest(e.Args);
+            return;
+        }
+
+        var window = new StudioShellWindow(e.Args);
         MainWindow = window;
         window.Show();
     }
@@ -1152,6 +1158,89 @@ public partial class App : Application
                 {
                     // ignored
                 }
+            }
+        });
+    }
+
+    private void RunShellTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--shelltest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("shelltest.json");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            StudioShellWindow? shell = null;
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            try
+            {
+                shell = new StudioShellWindow(args)
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                shell.Show();
+                await Task.Delay(1600);
+                var designTab = shell.ActiveTabForTest;
+                var designBounds = shell.ActiveChildBoundsForTest;
+                var designVisible = shell.ActiveChildVisibleForTest;
+
+                shell.SwitchForTest("data");
+                await Task.Delay(1400);
+                var dataTab = shell.ActiveTabForTest;
+                var dataBounds = shell.ActiveChildBoundsForTest;
+                var dataVisible = shell.ActiveChildVisibleForTest;
+
+                shell.SwitchForTest("images");
+                await Task.Delay(900);
+                var imageVisible = shell.ActiveChildVisibleForTest;
+
+                shell.SwitchForTest("theme");
+                await Task.Delay(900);
+                var themeVisible = shell.ActiveChildVisibleForTest;
+
+                shell.SwitchForTest("design");
+                await Task.Delay(600);
+                var children = shell.ChildCountForTest;
+
+                var ok = designTab == "design" && designVisible && designBounds.Width > 800 && designBounds.Height > 500
+                         && dataTab == "data" && dataVisible && dataBounds.Width > 800
+                         && imageVisible && themeVisible && children >= 4
+                         && shell.ActiveTabForTest == "design";
+                result["designTab"] = designTab;
+                result["designVisible"] = designVisible;
+                result["designBounds"] = $"{designBounds.Width:0}x{designBounds.Height:0}";
+                result["dataTab"] = dataTab;
+                result["dataVisible"] = dataVisible;
+                result["imageVisible"] = imageVisible;
+                result["themeVisible"] = themeVisible;
+                result["childCount"] = children;
+                result["ok"] = ok;
+                code = ok ? 0 : 2;
+            }
+            catch (Exception ex)
+            {
+                result["error"] = ex.ToString();
+            }
+            finally
+            {
+                File.WriteAllText(outputPath,
+                    JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                try
+                {
+                    shell?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
             }
         });
     }

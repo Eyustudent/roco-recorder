@@ -88,7 +88,7 @@ src/RocoRecorder.App/          外壳 exe：App、ShellWindow、托盘、自检�
 src/RocoRecorder.Recorder/     录制：WGC/GDI、Recorder(FFmpeg)、WASAPI、设置页、RecorderView
 src/RocoRecorder.Data/         compendium@1 实体、Catalog、加载校验
 src/RocoRecorder.Compendium/   图鉴列表/详情 View
-src/RocoRecorder.Studio/       开发期 UI/数据编辑器（即时设计式工作区：图层树 / 画布 / 属性）
+src/RocoRecorder.Studio/       开发期统一工作台（设计/数据/图片/主题）
 tools/                         开发期数据转换脚本（不随程序发布）
 docs/                          技术方案、实施记录、需求分析
 ```
