@@ -274,6 +274,51 @@ public partial class ShellWindow : Window
 
     public void CompendiumScrollToSkillsForTest() => Compendium.ScrollToSkillsForTest();
 
+    // ---- T13 自检：排序、清空筛选、技能图鉴、属性占位 ----
+
+    public int CompendiumSetSortForTest(string sort) => Compendium.SetSortForTest(sort);
+
+    public string CompendiumFirstVisibleSpiritForTest => Compendium.FirstVisibleSpiritForTest;
+
+    public int CompendiumFirstVisibleDexForTest => Compendium.FirstVisibleDexForTest;
+
+    public int CompendiumFirstVisibleTotalForTest => Compendium.FirstVisibleTotalForTest;
+
+    public int CompendiumFilteredCountForTest => Compendium.FilteredCountForTest;
+
+    public int CompendiumTotalSpiritCountForTest => Compendium.TotalSpiritCountForTest;
+
+    public int CompendiumClearFiltersForTest() => Compendium.ClearFiltersForTest();
+
+    public string CompendiumShowTabForTest(string tab) => Compendium.ShowTabForTest(tab);
+
+    public string CompendiumTabForTest => Compendium.TabForTest;
+
+    public int CompendiumSkillCatalogCountForTest => Compendium.SkillCatalogCountForTest;
+
+    public string CompendiumOpenFirstSkillForTest() => Compendium.OpenFirstSkillForTest();
+
+    public string CompendiumSkillPageModeForTest => Compendium.SkillPageModeForTest;
+
+    public string CompendiumBackFromSkillDetailForTest() => Compendium.BackFromSkillDetailForTest();
+
+    public int CompendiumSkillLearnerCountForTest => Compendium.SkillLearnerCountForTest;
+
+    public string CompendiumFirstSkillLearnerForTest => Compendium.FirstSkillLearnerForTest;
+
+    public string CompendiumOpenFirstLearnerForTest() => Compendium.OpenFirstLearnerForTest();
+
+    public string CompendiumBackToSkillForTest() => Compendium.BackToSkillForTest();
+
+    public int CompendiumSkillFilterCountForTest(string keyword, string? type, string? category) =>
+        Compendium.SkillFilterCountForTest(keyword, type, category);
+
+    public int CompendiumClearSkillFiltersForTest() => Compendium.ClearSkillFiltersForTest();
+
+    public string CompendiumTypePlaceholderForTest => Compendium.TypePlaceholderForTest;
+
+    public int CompendiumTypeBadgeCountForTest => Compendium.TypeBadgeCountForTest;
+
     public string CompendiumLayoutModeForTest => Compendium.LayoutModeForTest;
 
     public int CompendiumLayoutCardCountForTest => Compendium.LayoutCardCountForTest;

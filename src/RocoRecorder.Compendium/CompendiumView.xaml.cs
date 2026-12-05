@@ -11,16 +11,27 @@ public partial class CompendiumView : UserControl
 {
     private readonly List<SpiritRow> _rows = [];
     private readonly List<SpiritRow> _filteredRows = [];
+    private readonly List<SkillRow> _skillRows = [];
+    private readonly List<SkillRow> _filteredSkillRows = [];
     private string _page = "list";
+    private string _tab = "spirits";
+    private string _skillPage = "list";
+    private string _sort = "dex-asc";
     private bool _suppressFilterEvent;
+    private bool _suppressSkillFilterEvent;
+    private string? _returnToSkillId;
 
     private CompendiumSnapshot _snapshot = new(null, "未加载", null);
     private CompendiumCatalog? _catalog;
     private Spirit? _currentSpirit;
+    private Skill? _currentSkill;
 
     public CompendiumView()
     {
         InitializeComponent();
+        _suppressFilterEvent = true;
+        SortFilter.SelectedIndex = 0;
+        _suppressFilterEvent = false;
         CompendiumTheme.Apply(this, ThemeStore.Load());
         CanvasHost.Layout = LayoutStore.Load();
         CanvasHost.LayoutEdited += (_, e) =>
@@ -304,8 +315,14 @@ public partial class CompendiumView : UserControl
         if (!_snapshot.HasData || _catalog is null)
         {
             DataVersion = _snapshot.DisplayVersion;
-            CountText.Text = "0 个物种";
+            CountText.Text = "匹配 0 / 总数 0";
+            SkillListCountText.Text = "匹配 0 / 总数 0";
             SpiritList.ItemsSource = null;
+            SkillList.ItemsSource = null;
+            SkillLearnersList.ItemsSource = null;
+            PageScroll.Visibility = Visibility.Collapsed;
+            SkillScroll.Visibility = Visibility.Collapsed;
+            TypeScroll.Visibility = Visibility.Collapsed;
             CanvasHost.Visibility = Visibility.Collapsed;
             EmptyHint.Visibility = Visibility.Visible;
             EmptyStatusText.Text = _snapshot.Status +
@@ -314,7 +331,6 @@ public partial class CompendiumView : UserControl
         }
 
         DataVersion = _snapshot.DisplayVersion;
-        CountText.Text = $"{_snapshot.SpeciesCount} 个物种 · {_snapshot.SpiritCount} 条形态 · {_snapshot.SkillCount} 技能";
 
         _rows.Clear();
         foreach (var spirit in _catalog.Species)
@@ -328,6 +344,7 @@ public partial class CompendiumView : UserControl
                 Name = spirit.Name,
                 Subtitle = $"NO.{spirit.DexNo:000} · {string.Join(" / ", types)}" +
                            (variantCount > 1 ? $" · {variantCount} 形态" : ""),
+                SearchText = BuildSearchText(spirit),
                 Type1 = types.ElementAtOrDefault(0) ?? "?",
                 Type1Brush = TypePalette.Brush(types.ElementAtOrDefault(0)),
                 Type2 = types.ElementAtOrDefault(1) ?? "",
@@ -338,12 +355,135 @@ public partial class CompendiumView : UserControl
 
         SpiritList.ItemsSource = _rows;
         CanvasHost.Visibility = Visibility.Visible;
+        PageScroll.Visibility = Visibility.Visible;
         EmptyHint.Visibility = Visibility.Collapsed;
 
         BuildTypeFilter();
+        BuildSkillCatalog();
+        BuildTypeBadges();
         ApplyFilter();
         ShowPage("list");
+        ShowTab("spirits");
     }
+
+    /// <summary>列表搜索文本：名称、编号、别名、形态名与形态别名。</summary>
+    private string BuildSearchText(Spirit spirit)
+    {
+        var parts = new List<string>
+        {
+            spirit.Name,
+            spirit.Id,
+            spirit.DexNo.ToString(),
+            $"NO.{spirit.DexNo:000}",
+            spirit.BaseName ?? "",
+            spirit.FormName ?? "",
+        };
+        if (spirit.Aliases is not null)
+        {
+            parts.AddRange(spirit.Aliases);
+        }
+
+        if (_catalog is not null)
+        {
+            foreach (var form in _catalog.FormsOf(spirit))
+            {
+                parts.Add(form.Name);
+                parts.Add(form.BaseName ?? "");
+                parts.Add(form.FormName ?? "");
+                if (form.Aliases is not null)
+                {
+                    parts.AddRange(form.Aliases);
+                }
+            }
+        }
+
+        return string.Join("\n", parts
+            .Where(part => !string.IsNullOrWhiteSpace(part))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private void BuildSkillCatalog()
+    {
+        _skillRows.Clear();
+        if (_catalog is not null)
+        {
+            foreach (var skill in _catalog.SkillsById.Values
+                         .OrderBy(skill => skill.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                _skillRows.Add(new SkillRow
+                {
+                    Skill = skill,
+                    Name = skill.Name,
+                    Type = skill.Type ?? "?",
+                    TypeBrush = TypePalette.Brush(skill.Type),
+                    Category = skill.Category ?? "",
+                    PowerText = skill.Power?.ToString() ?? "—",
+                    CostText = skill.Cost?.ToString() ?? "—",
+                    Text = string.IsNullOrWhiteSpace(skill.Text) ? "—" : skill.Text.Trim(),
+                });
+            }
+        }
+
+        BuildSkillFilters();
+        SkillList.ItemsSource = _skillRows;
+        ApplySkillFilter();
+    }
+
+    private void BuildSkillFilters()
+    {
+        _suppressSkillFilterEvent = true;
+        SkillTypeFilter.Items.Clear();
+        SkillTypeFilter.Items.Add("全部属性");
+        foreach (var type in _skillRows
+                     .Select(row => row.Type)
+                     .Where(type => !string.IsNullOrWhiteSpace(type) && type != "?")
+                     .Distinct(StringComparer.Ordinal)
+                     .OrderBy(type => type, StringComparer.Ordinal))
+        {
+            SkillTypeFilter.Items.Add(type);
+        }
+
+        SkillCategoryFilter.Items.Clear();
+        SkillCategoryFilter.Items.Add("全部类别");
+        foreach (var category in new[] { "物攻", "魔攻", "防御", "状态" })
+        {
+            if (_skillRows.Any(row => string.Equals(row.Category, category, StringComparison.Ordinal)))
+            {
+                SkillCategoryFilter.Items.Add(category);
+            }
+        }
+
+        SkillTypeFilter.SelectedIndex = 0;
+        SkillCategoryFilter.SelectedIndex = 0;
+        _suppressSkillFilterEvent = false;
+    }
+
+    private void BuildTypeBadges()
+    {
+        TypeBadgePanel.Children.Clear();
+        foreach (var type in CanonicalTypes)
+        {
+            TypeBadgePanel.Children.Add(new Border
+            {
+                Background = TypePalette.Brush(type),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(10, 3, 10, 3),
+                Margin = new Thickness(0, 0, 6, 6),
+                Child = new TextBlock { Text = type, FontSize = 11, Foreground = Brushes.White },
+            });
+        }
+
+        var chartCount = _snapshot.Package?.TypeChart?.Attack?.Count ?? 0;
+        TypeDataStatusText.Text = chartCount == 0
+            ? "compendium.json 的 typeChart 为空。为避免误导，本页不展示猜测倍率。"
+            : $"检测到 typeChart（{chartCount} 个攻击属性），但 T13.3 矩阵尚未实现，本页仍为占位。";
+    }
+
+    private static readonly string[] CanonicalTypes =
+    [
+        "普通", "草", "火", "水", "光", "冰", "电", "地",
+        "翼", "毒", "虫", "龙", "幻", "萌", "武", "幽", "恶", "机械",
+    ];
 
     private void BuildTypeFilter()
     {
@@ -375,6 +515,7 @@ public partial class CompendiumView : UserControl
         var keyword = SearchBox.Text.Trim();
         var type = TypeFilter.SelectedItem as string;
         var filterType = string.IsNullOrWhiteSpace(type) || type == "全部属性" ? null : type;
+        _sort = SelectedSort();
 
         _filteredRows.Clear();
         foreach (var row in _rows)
@@ -386,9 +527,7 @@ public partial class CompendiumView : UserControl
             }
 
             if (keyword.Length > 0 &&
-                !row.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) &&
-                !row.Spirit.Id.Contains(keyword, StringComparison.OrdinalIgnoreCase) &&
-                !row.Subtitle.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                !row.SearchText.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -396,20 +535,52 @@ public partial class CompendiumView : UserControl
             _filteredRows.Add(row);
         }
 
+        SortRows(_filteredRows);
+
         SpiritList.ItemsSource = _filteredRows;
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        CountText.Text = filterType is null && keyword.Length == 0
-            ? $"{_snapshot.SpeciesCount} 个物种 · {_snapshot.SpiritCount} 条形态 · {_snapshot.SkillCount} 技能"
-            : $"筛选 {_filteredRows.Count} / {_rows.Count} 个物种 · 点击进入详情";
+        CountText.Text = $"匹配 {_filteredRows.Count} / 总数 {_rows.Count}";
+        CountText.ToolTip = $"{_snapshot.SpeciesCount} 个物种 · {_snapshot.SpiritCount} 条形态 · {_snapshot.SkillCount} 技能";
 
-        if (_filteredRows.Count == 0)
+        ListEmptyText.Visibility = _filteredRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHint.Visibility = Visibility.Collapsed;
+    }
+
+    private string SelectedSort() =>
+        SortFilter.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "dex-asc";
+
+    private void SortRows(List<SpiritRow> rows)
+    {
+        switch (_sort)
         {
-            EmptyHint.Visibility = Visibility.Visible;
-            EmptyStatusText.Text = "没有符合条件的宠物，试试清空搜索或切换属性。";
-        }
-        else
-        {
-            EmptyHint.Visibility = Visibility.Collapsed;
+            case "dex-desc":
+                rows.Sort((left, right) =>
+                {
+                    var byDex = right.Spirit.DexNo.CompareTo(left.Spirit.DexNo);
+                    return byDex != 0 ? byDex : string.Compare(left.Name, right.Name, StringComparison.CurrentCulture);
+                });
+                break;
+            case "name":
+                rows.Sort((left, right) =>
+                {
+                    var byName = string.Compare(left.Name, right.Name, StringComparison.CurrentCulture);
+                    return byName != 0 ? byName : left.Spirit.DexNo.CompareTo(right.Spirit.DexNo);
+                });
+                break;
+            case "total-desc":
+                rows.Sort((left, right) =>
+                {
+                    var byTotal = (right.Spirit.Stats?.Total ?? 0).CompareTo(left.Spirit.Stats?.Total ?? 0);
+                    return byTotal != 0 ? byTotal : left.Spirit.DexNo.CompareTo(right.Spirit.DexNo);
+                });
+                break;
+            default:
+                rows.Sort((left, right) =>
+                {
+                    var byDex = left.Spirit.DexNo.CompareTo(right.Spirit.DexNo);
+                    return byDex != 0 ? byDex : string.Compare(left.Name, right.Name, StringComparison.CurrentCulture);
+                });
+                break;
         }
     }
 
@@ -422,6 +593,391 @@ public partial class CompendiumView : UserControl
 
         ApplyFilter();
     }
+
+    private void OnClearFilterClick(object sender, RoutedEventArgs e) => ClearFilters();
+
+    private void ClearFilters()
+    {
+        _suppressFilterEvent = true;
+        SearchBox.Text = "";
+        TypeFilter.SelectedIndex = 0;
+        _suppressFilterEvent = false;
+        ApplyFilter();
+    }
+
+    public int ClearFiltersForTest()
+    {
+        ClearFilters();
+        return _filteredRows.Count;
+    }
+
+    public int SetSortForTest(string sort)
+    {
+        foreach (var item in SortFilter.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, sort, StringComparison.OrdinalIgnoreCase))
+            {
+                _suppressFilterEvent = true;
+                SortFilter.SelectedItem = item;
+                _suppressFilterEvent = false;
+                break;
+            }
+        }
+
+        ApplyFilter();
+        return _filteredRows.Count;
+    }
+
+    private void OnTabClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element)
+        {
+            return;
+        }
+
+        var tab = element.Name.StartsWith("Skill", StringComparison.Ordinal)
+            ? "skills"
+            : element.Name.StartsWith("Type", StringComparison.Ordinal) ? "types" : "spirits";
+        ShowTab(tab);
+    }
+
+    public void ShowTab(string tab)
+    {
+        _tab = tab is "skills" or "types" ? tab : "spirits";
+        PageScroll.Visibility = _tab == "spirits" ? Visibility.Visible : Visibility.Collapsed;
+        SkillScroll.Visibility = _tab == "skills" ? Visibility.Visible : Visibility.Collapsed;
+        TypeScroll.Visibility = _tab == "types" ? Visibility.Visible : Visibility.Collapsed;
+
+        SetTabActive(SpiritTab, _tab == "spirits");
+        SetTabActive(SpiritTab2, _tab == "spirits");
+        SetTabActive(SpiritTab3, _tab == "spirits");
+        SetTabActive(SkillTab, _tab == "skills");
+        SetTabActive(SkillTab2, _tab == "skills");
+        SetTabActive(SkillTab3, _tab == "skills");
+        SetTabActive(TypeTab, _tab == "types");
+        SetTabActive(TypeTab2, _tab == "types");
+        SetTabActive(TypeTab3, _tab == "types");
+
+        if (_tab == "skills")
+        {
+            ShowSkillPage(_skillPage);
+        }
+        else if (_tab == "types")
+        {
+            TypeScroll.ScrollToTop();
+        }
+        else
+        {
+            PageScroll.ScrollToTop();
+        }
+    }
+
+    private static void SetTabActive(Button button, bool active)
+    {
+        if (active)
+        {
+            button.Tag = "active";
+        }
+        else
+        {
+            button.ClearValue(FrameworkElement.TagProperty);
+        }
+    }
+
+    private void ShowSkillPage(string page)
+    {
+        _skillPage = string.Equals(page, "detail", StringComparison.OrdinalIgnoreCase) ? "detail" : "list";
+        SkillListPanel.Visibility = _skillPage == "list" ? Visibility.Visible : Visibility.Collapsed;
+        SkillDetailPanel.Visibility = _skillPage == "detail" ? Visibility.Visible : Visibility.Collapsed;
+        if (_skillPage == "list")
+        {
+            SkillList.SelectedItem = null;
+        }
+    }
+
+    private void OnSkillSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_skillPage != "list" || e.AddedItems.Count == 0 || e.AddedItems[0] is not SkillRow row)
+        {
+            return;
+        }
+
+        OpenSkill(row.Skill);
+    }
+
+    private void OpenSkill(Skill skill)
+    {
+        _currentSkill = skill;
+        SkillNameText.Text = skill.Name;
+        SkillMetaText.Text = $"技能 ID：{skill.Id}";
+        SkillTypeText.Text = string.IsNullOrWhiteSpace(skill.Type) ? "未知" : skill.Type;
+        SkillTypeBadge.Background = TypePalette.Brush(skill.Type);
+        SkillCategoryText.Text = string.IsNullOrWhiteSpace(skill.Category) ? "类别 —" : $"类别 {skill.Category}";
+        SkillPowerText.Text = skill.Power is null ? "威力 —" : $"威力 {skill.Power}";
+        SkillCostText.Text = $"耗能 {skill.Cost}";
+        SkillDescriptionText.Text = string.IsNullOrWhiteSpace(skill.Text) ? "暂无技能描述。" : skill.Text.Trim();
+
+        BuildSkillLearners(skill);
+        ShowSkillPage("detail");
+        SkillScroll.ScrollToTop();
+    }
+
+    private void BuildSkillLearners(Skill skill)
+    {
+        var rows = new List<SkillLearnerRow>();
+        var learnsets = _snapshot.Package?.Learnsets;
+        if (_catalog is not null && learnsets is not null)
+        {
+            foreach (var learnset in learnsets
+                         .Where(item => string.Equals(item.Skill, skill.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spirit = _catalog.Find(learnset.Spirit);
+                if (spirit is null)
+                {
+                    continue;
+                }
+
+                rows.Add(new SkillLearnerRow
+                {
+                    Spirit = spirit,
+                    IconPath = _snapshot.IconPath(spirit) ?? "",
+                    Name = spirit.Name,
+                    Subtitle = $"NO.{spirit.DexNo:000} · {string.Join(" / ", spirit.Types ?? [])}",
+                    MethodLabel = string.IsNullOrWhiteSpace(learnset.Method) ? "—" : learnset.Method,
+                    LevelLabel = learnset.Level is > 0 ? $"Lv.{learnset.Level}" : "—",
+                    MethodOrder = MethodOrder(learnset.Method),
+                    Level = learnset.Level ?? int.MaxValue,
+                });
+            }
+        }
+
+        rows.Sort((left, right) =>
+        {
+            var byMethod = left.MethodOrder.CompareTo(right.MethodOrder);
+            if (byMethod != 0)
+            {
+                return byMethod;
+            }
+
+            var byLevel = left.Level.CompareTo(right.Level);
+            if (byLevel != 0)
+            {
+                return byLevel;
+            }
+
+            var byDex = left.Spirit.DexNo.CompareTo(right.Spirit.DexNo);
+            return byDex != 0 ? byDex : string.Compare(left.Name, right.Name, StringComparison.CurrentCulture);
+        });
+
+        SkillLearnersList.ItemsSource = rows;
+        SkillLearnerCountText.Text = rows.Count == 0 ? "暂无学习记录" : $"{rows.Count} 条学习记录";
+    }
+
+    private static int MethodOrder(string? method) => method switch
+    {
+        "精灵技能" => 0,
+        "血脉技能" => 1,
+        "技能石" => 2,
+        _ => 3,
+    };
+
+    private void OnSkillBackClick(object sender, RoutedEventArgs e)
+    {
+        ShowSkillPage("list");
+        SkillScroll.ScrollToTop();
+    }
+
+    private void OnSkillLearnerSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count == 0 || e.AddedItems[0] is not SkillLearnerRow row)
+        {
+            return;
+        }
+
+        _returnToSkillId = _currentSkill?.Id;
+        ShowTab("spirits");
+        ShowPage("detail");
+        ShowDetail(row.Spirit);
+        SkillLearnersList.SelectedItem = null;
+    }
+
+    private void OnSkillFilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressSkillFilterEvent || _skillRows.Count == 0)
+        {
+            return;
+        }
+
+        ApplySkillFilter();
+    }
+
+    private void OnClearSkillFilterClick(object sender, RoutedEventArgs e) => ClearSkillFilters();
+
+    private void ClearSkillFilters()
+    {
+        _suppressSkillFilterEvent = true;
+        SkillSearchBox.Text = "";
+        SkillTypeFilter.SelectedIndex = 0;
+        SkillCategoryFilter.SelectedIndex = 0;
+        _suppressSkillFilterEvent = false;
+        ApplySkillFilter();
+    }
+
+    private void ApplySkillFilter()
+    {
+        var keyword = SkillSearchBox.Text.Trim();
+        var type = SkillTypeFilter.SelectedItem as string;
+        var category = SkillCategoryFilter.SelectedItem as string;
+        var filterType = string.IsNullOrWhiteSpace(type) || type == "全部属性" ? null : type;
+        var filterCategory = string.IsNullOrWhiteSpace(category) || category == "全部类别" ? null : category;
+
+        _filteredSkillRows.Clear();
+        foreach (var row in _skillRows)
+        {
+            if (filterType is not null && !string.Equals(row.Type, filterType, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (filterCategory is not null && !string.Equals(row.Category, filterCategory, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (keyword.Length > 0 &&
+                !row.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) &&
+                !row.Text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            _filteredSkillRows.Add(row);
+        }
+
+        SkillList.ItemsSource = _filteredSkillRows;
+        SkillSearchHint.Visibility = SkillSearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SkillListCountText.Text = $"匹配 {_filteredSkillRows.Count} / 总数 {_skillRows.Count}";
+        SkillEmptyHint.Visibility = _filteredSkillRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public string TabForTest => _tab;
+
+    public string SkillPageModeForTest => _skillPage;
+
+    public int SkillCatalogCountForTest => _skillRows.Count;
+
+    public string OpenSkillForTest(string id)
+    {
+        if (_catalog is null || !_catalog.SkillsById.TryGetValue(id, out var skill))
+        {
+            return "";
+        }
+
+        OpenSkill(skill);
+        return skill.Name;
+    }
+
+    public string BackFromSkillDetailForTest()
+    {
+        ShowSkillPage("list");
+        return _skillPage;
+    }
+
+    public string OpenFirstSkillForTest()
+    {
+        var learnsets = _snapshot.Package?.Learnsets;
+        var row = _filteredSkillRows.FirstOrDefault(candidate =>
+                      learnsets?.Any(item =>
+                          string.Equals(item.Skill, candidate.Skill.Id, StringComparison.OrdinalIgnoreCase)) == true)
+                  ?? _filteredSkillRows.FirstOrDefault();
+        if (row is null)
+        {
+            return "";
+        }
+
+        OpenSkill(row.Skill);
+        return row.Name;
+    }
+
+    public string OpenFirstLearnerForTest()
+    {
+        var row = SkillLearnersList.Items.OfType<SkillLearnerRow>().FirstOrDefault();
+        if (row is null)
+        {
+            return "";
+        }
+
+        SkillLearnersList.SelectedItem = row;
+        return DetailTitleForTest;
+    }
+
+    public string BackToSkillForTest()
+    {
+        OnBackClick(this, new RoutedEventArgs());
+        return _skillPage;
+    }
+
+    public string ShowTabForTest(string tab)
+    {
+        ShowTab(tab);
+        return _tab;
+    }
+
+    public int ClearSkillFiltersForTest()
+    {
+        ClearSkillFilters();
+        return _filteredSkillRows.Count;
+    }
+
+    public int SkillLearnerCountForTest => SkillLearnersList.Items.Count;
+
+    public string FirstSkillLearnerForTest =>
+        SkillLearnersList.Items.OfType<SkillLearnerRow>().FirstOrDefault()?.Name ?? "";
+
+    public int SkillFilterCountForTest(string keyword, string? type, string? category)
+    {
+        _suppressSkillFilterEvent = true;
+        SkillSearchBox.Text = keyword ?? "";
+        SelectComboValue(SkillTypeFilter, type);
+        SelectComboValue(SkillCategoryFilter, category);
+        _suppressSkillFilterEvent = false;
+        ApplySkillFilter();
+        return _filteredSkillRows.Count;
+    }
+
+    private static void SelectComboValue(ComboBox combo, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            combo.SelectedIndex = 0;
+            return;
+        }
+
+        foreach (var item in combo.Items)
+        {
+            if (string.Equals(item as string, value, StringComparison.Ordinal))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+
+        combo.SelectedIndex = 0;
+    }
+
+    public string FirstVisibleSpiritForTest => _filteredRows.FirstOrDefault()?.Name ?? "";
+
+    public int FirstVisibleDexForTest => _filteredRows.FirstOrDefault()?.Spirit.DexNo ?? 0;
+
+    public int FirstVisibleTotalForTest => _filteredRows.FirstOrDefault()?.Spirit.Stats?.Total ?? 0;
+
+    public int FilteredCountForTest => _filteredRows.Count;
+
+    public int TotalSpiritCountForTest => _rows.Count;
+
+    public string TypePlaceholderForTest => TypeDataStatusText.Text;
+
+    public int TypeBadgeCountForTest => TypeBadgePanel.Children.Count;
 
     public void ShowPage(string page)
     {
@@ -436,7 +992,19 @@ public partial class CompendiumView : UserControl
 
     public string PageModeForTest => _page;
 
-    private void OnBackClick(object sender, RoutedEventArgs e) => ShowPage("list");
+    private void OnBackClick(object sender, RoutedEventArgs e)
+    {
+        if (_returnToSkillId is { } skillId && _catalog is not null &&
+            _catalog.SkillsById.TryGetValue(skillId, out var skill))
+        {
+            _returnToSkillId = null;
+            ShowTab("skills");
+            OpenSkill(skill);
+            return;
+        }
+
+        ShowPage("list");
+    }
 
     private void OnSpiritSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -776,6 +1344,9 @@ public sealed class SpiritRow
 
     public required string Subtitle { get; init; }
 
+    /// <summary>名称、编号、别名、形态名的合并检索文本。</summary>
+    public required string SearchText { get; init; }
+
     public required string Type1 { get; init; }
 
     public required Brush Type1Brush { get; init; }
@@ -785,4 +1356,44 @@ public sealed class SpiritRow
     public required Brush Type2Brush { get; init; }
 
     public required Visibility Type2Visibility { get; init; }
+}
+
+/// <summary>技能列表行：579 条技能一次性建轻量行，筛选只换 ItemsSource。</summary>
+public sealed class SkillRow
+{
+    public required Skill Skill { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Type { get; init; }
+
+    public required Brush TypeBrush { get; init; }
+
+    public required string Category { get; init; }
+
+    public required string PowerText { get; init; }
+
+    public required string CostText { get; init; }
+
+    public required string Text { get; init; }
+}
+
+/// <summary>“谁会这招”行：形态 + 学习方式 + 等级。</summary>
+public sealed class SkillLearnerRow
+{
+    public required Spirit Spirit { get; init; }
+
+    public required string IconPath { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Subtitle { get; init; }
+
+    public required string MethodLabel { get; init; }
+
+    public required string LevelLabel { get; init; }
+
+    public required int MethodOrder { get; init; }
+
+    public required int Level { get; init; }
 }

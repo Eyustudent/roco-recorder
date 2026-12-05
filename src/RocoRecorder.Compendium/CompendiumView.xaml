@@ -151,6 +151,61 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="TabButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.listSubText}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2A2A2A" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="active">
+                                <Setter TargetName="Bd" Property="Background" Value="#2E3F2E" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DarkChipButton" TargetType="Button">
+            <Setter Property="Background" Value="#242424" />
+            <Setter Property="Foreground" Value="#D8D8D8" />
+            <Setter Property="BorderBrush" Value="#3A3A3A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#303030" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -175,17 +230,32 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel>
-                            <TextBlock Text="精灵图鉴" FontSize="20" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Theme.listText}" />
-                            <TextBlock x:Name="CountText" FontSize="10.5"
-                                       Foreground="{DynamicResource Theme.listSubText}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="精灵图鉴" FontSize="20" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Theme.listText}" />
+                                <TextBlock x:Name="CountText" FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.listSubText}"
+                                           Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Button x:Name="SpiritTab" Content="精灵" Style="{StaticResource TabButton}"
+                                        Tag="active" Click="OnTabClick" />
+                                <Button x:Name="SkillTab" Content="技能" Style="{StaticResource TabButton}"
+                                        Margin="2,0,0,0" Click="OnTabClick" />
+                                <Button x:Name="TypeTab" Content="属性" Style="{StaticResource TabButton}"
+                                        Margin="2,0,0,0" Click="OnTabClick" />
+                            </StackPanel>
+                        </Grid>
 
                         <Grid Grid.Row="1" Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Border Background="#1A1A1A" CornerRadius="6" BorderBrush="#333333"
@@ -193,14 +263,14 @@
                                 <Grid>
                                     <TextBox x:Name="SearchBox" Background="Transparent" BorderThickness="0"
                                              Foreground="#E6E6E6" CaretBrush="#E6E6E6" FontSize="11.5"
-                                             Padding="9,6" ToolTip="搜索名称、编号或形态名"
+                                             Padding="9,6" ToolTip="搜索名称、编号、别名或形态名"
                                              TextChanged="OnFilterChanged" />
-                                    <TextBlock x:Name="SearchHint" Text="搜索名称 / 编号"
+                                    <TextBlock x:Name="SearchHint" Text="搜索名称 / 编号 / 别名 / 形态名"
                                                Foreground="#777777" FontSize="11.5" Margin="10,6,0,0"
                                                IsHitTestVisible="False" />
                                 </Grid>
                             </Border>
-                            <ComboBox x:Name="TypeFilter" Grid.Column="1" Width="96" Margin="8,0,0,0"
+                            <ComboBox x:Name="TypeFilter" Grid.Column="1" Width="94" Margin="8,0,0,0"
                                       Background="#E8E8E8" Foreground="#1B1B1B" FontSize="11.5"
                                       BorderBrush="#333333" SelectionChanged="OnFilterChanged">
                                 <ComboBox.Resources>
@@ -210,13 +280,35 @@
                                     <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF" />
                                 </ComboBox.Resources>
                             </ComboBox>
+                            <ComboBox x:Name="SortFilter" Grid.Column="2" Width="116" Margin="8,0,0,0"
+                                      Background="#E8E8E8" Foreground="#1B1B1B" FontSize="11.5"
+                                      BorderBrush="#333333" SelectionChanged="OnFilterChanged">
+                                <ComboBox.Resources>
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2E3F2E" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF" />
+                                </ComboBox.Resources>
+                                <ComboBoxItem Content="编号升序" Tag="dex-asc" />
+                                <ComboBoxItem Content="编号降序" Tag="dex-desc" />
+                                <ComboBoxItem Content="名称" Tag="name" />
+                                <ComboBoxItem Content="种族值总和" Tag="total-desc" />
+                            </ComboBox>
                         </Grid>
 
-                        <Border Grid.Row="2" Background="#1A1A1A" CornerRadius="6" Padding="10,7"
-                                Margin="0,8,0,0">
-                            <TextBlock Text="点击宠物进入详情；搜索或按属性筛选"
-                                       Foreground="#7E7E7E" FontSize="10.5" TextWrapping="Wrap" />
-                        </Border>
+                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#1A1A1A" CornerRadius="6" Padding="10,7">
+                                <TextBlock Text="点击宠物进入详情；搜索、筛选与排序会保留到返回列表"
+                                           Foreground="#7E7E7E" FontSize="10.5" TextWrapping="Wrap" />
+                            </Border>
+                            <Button x:Name="ClearFilterBtn" Grid.Column="1" Content="清空筛选"
+                                    Style="{StaticResource DarkChipButton}" Margin="8,0,0,0"
+                                    Click="OnClearFilterClick" />
+                        </Grid>
 
                         <ListBox x:Name="SpiritList" Grid.Row="3" Margin="0,8,0,0"
                                  Background="Transparent" BorderThickness="0"
@@ -290,6 +382,10 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <TextBlock x:Name="ListEmptyText" Grid.Row="3" Text="没有符合条件的宠物，试试清空搜索或切换属性。"
+                                   Foreground="#8A8A8A" FontSize="12"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                 </Border>
 
@@ -523,6 +619,395 @@
                            FontSize="10" Foreground="{DynamicResource Theme.textSecondary}"
                            Margin="2,0,0,0" TextWrapping="Wrap" />
             </local:CompendiumCanvas>
+        </ScrollViewer>
+
+        <!-- T13.2：技能图鉴（与精灵列表页内切换，不新建窗口） -->
+        <ScrollViewer x:Name="SkillScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
+            </ScrollViewer.Resources>
+            <Grid Margin="16">
+                <Border x:Name="SkillListPanel" Height="688"
+                        Background="{DynamicResource Theme.listBackground}"
+                        BorderBrush="{DynamicResource Theme.listBorder}" BorderThickness="1"
+                        CornerRadius="12">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="技能图鉴" FontSize="20" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Theme.listText}" />
+                                <TextBlock x:Name="SkillListCountText" FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.listSubText}"
+                                           Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Button x:Name="SpiritTab2" Content="精灵" Style="{StaticResource TabButton}"
+                                        Click="OnTabClick" />
+                                <Button x:Name="SkillTab2" Content="技能" Style="{StaticResource TabButton}"
+                                        Tag="active" Margin="2,0,0,0" Click="OnTabClick" />
+                                <Button x:Name="TypeTab2" Content="属性" Style="{StaticResource TabButton}"
+                                        Margin="2,0,0,0" Click="OnTabClick" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#1A1A1A" CornerRadius="6" BorderBrush="#333333"
+                                    BorderThickness="1">
+                                <Grid>
+                                    <TextBox x:Name="SkillSearchBox" Background="Transparent" BorderThickness="0"
+                                             Foreground="#E6E6E6" CaretBrush="#E6E6E6" FontSize="11.5"
+                                             Padding="9,6" ToolTip="搜索技能名称"
+                                             TextChanged="OnSkillFilterChanged" />
+                                    <TextBlock x:Name="SkillSearchHint" Text="搜索技能名称"
+                                               Foreground="#777777" FontSize="11.5" Margin="10,6,0,0"
+                                               IsHitTestVisible="False" />
+                                </Grid>
+                            </Border>
+                            <ComboBox x:Name="SkillTypeFilter" Grid.Column="1" Width="94" Margin="8,0,0,0"
+                                      Background="#E8E8E8" Foreground="#1B1B1B" FontSize="11.5"
+                                      BorderBrush="#333333" SelectionChanged="OnSkillFilterChanged">
+                                <ComboBox.Resources>
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2E3F2E" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF" />
+                                </ComboBox.Resources>
+                            </ComboBox>
+                            <ComboBox x:Name="SkillCategoryFilter" Grid.Column="2" Width="98" Margin="8,0,0,0"
+                                      Background="#E8E8E8" Foreground="#1B1B1B" FontSize="11.5"
+                                      BorderBrush="#333333" SelectionChanged="OnSkillFilterChanged">
+                                <ComboBox.Resources>
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2E3F2E" />
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF" />
+                                </ComboBox.Resources>
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#1A1A1A" CornerRadius="6" Padding="10,7">
+                                <TextBlock Text="点击技能查看完整描述与可学习精灵；返回保留筛选"
+                                           Foreground="#7E7E7E" FontSize="10.5" TextWrapping="Wrap" />
+                            </Border>
+                            <Button x:Name="ClearSkillFilterBtn" Grid.Column="1" Content="清空筛选"
+                                    Style="{StaticResource DarkChipButton}" Margin="8,0,0,0"
+                                    Click="OnClearSkillFilterClick" />
+                        </Grid>
+
+                        <Grid Grid.Row="3" Margin="0,8,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="30" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Border Background="#1A1A1A" CornerRadius="6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="0.8*" />
+                                        <ColumnDefinition Width="0.9*" />
+                                        <ColumnDefinition Width="0.7*" />
+                                        <ColumnDefinition Width="0.7*" />
+                                        <ColumnDefinition Width="4*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="技能" Margin="10,0,0,0" VerticalAlignment="Center"
+                                               FontSize="10.5" Foreground="#8A8A8A" />
+                                    <TextBlock Grid.Column="1" Text="属性" VerticalAlignment="Center"
+                                               FontSize="10.5" Foreground="#8A8A8A" />
+                                    <TextBlock Grid.Column="2" Text="类别" VerticalAlignment="Center"
+                                               FontSize="10.5" Foreground="#8A8A8A" />
+                                    <TextBlock Grid.Column="3" Text="威力" VerticalAlignment="Center"
+                                               FontSize="10.5" Foreground="#8A8A8A" />
+                                    <TextBlock Grid.Column="4" Text="耗能" VerticalAlignment="Center"
+                                               FontSize="10.5" Foreground="#8A8A8A" />
+                                    <TextBlock Grid.Column="5" Text="描述" VerticalAlignment="Center"
+                                               FontSize="10.5" Foreground="#8A8A8A" />
+                                </Grid>
+                            </Border>
+                            <ListView x:Name="SkillList" Grid.Row="1"
+                                      Background="Transparent" BorderThickness="0"
+                                      Foreground="#E6E6E6"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling"
+                                      VirtualizingPanel.ScrollUnit="Pixel"
+                                      SelectionChanged="OnSkillSelectionChanged">
+                                <ListView.Resources>
+                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBar}" />
+                                </ListView.Resources>
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListViewItem">
+                                                    <Border x:Name="Bd" Background="Transparent" Padding="0">
+                                                        <ContentPresenter />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="#2A2A2A" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="#2E3F2E" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Height="30" Background="Transparent">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2*" />
+                                                <ColumnDefinition Width="0.8*" />
+                                                <ColumnDefinition Width="0.9*" />
+                                                <ColumnDefinition Width="0.7*" />
+                                                <ColumnDefinition Width="0.7*" />
+                                                <ColumnDefinition Width="4*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}" Margin="10,0,0,0"
+                                                       VerticalAlignment="Center" FontSize="11.5"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <Border Grid.Column="1" Background="{Binding TypeBrush}" CornerRadius="3"
+                                                    Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Type}" FontSize="9.5" Foreground="White" />
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding Category, TargetNullValue=—}"
+                                                       VerticalAlignment="Center" FontSize="11" />
+                                            <TextBlock Grid.Column="3" Text="{Binding PowerText}"
+                                                       VerticalAlignment="Center" FontSize="11" />
+                                            <TextBlock Grid.Column="4" Text="{Binding CostText}"
+                                                       VerticalAlignment="Center" FontSize="11" />
+                                            <TextBlock Grid.Column="5" Text="{Binding Text}" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" FontSize="10.5"
+                                                       Foreground="#A8A8A8" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Text}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock x:Name="SkillEmptyHint" Grid.Row="1" Text="没有符合条件的技能。"
+                                       Foreground="#8A8A8A" FontSize="12" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="SkillDetailPanel" Visibility="Collapsed"
+                        Background="{DynamicResource Theme.cardBackground}"
+                        BorderBrush="{DynamicResource Theme.cardBorder}" BorderThickness="1"
+                        CornerRadius="{DynamicResource Theme.Radius.hero}" Padding="20">
+                    <StackPanel>
+                        <Button x:Name="SkillBackBtn" Content="← 返回技能图鉴" Style="{StaticResource NavButton}"
+                                HorizontalAlignment="Left" Padding="12,4" FontSize="11"
+                                Margin="0,0,0,10" Click="OnSkillBackClick" />
+
+                        <TextBlock x:Name="SkillNameText" FontSize="26" FontWeight="Bold"
+                                   Foreground="{DynamicResource Theme.textPrimary}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="SkillMetaText" FontSize="11.5"
+                                   Foreground="{DynamicResource Theme.textSecondary}" Margin="0,3,0,0" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Border x:Name="SkillTypeBadge" CornerRadius="4" Padding="9,3" Margin="0,0,6,0">
+                                <TextBlock x:Name="SkillTypeText" FontSize="11" Foreground="White" />
+                            </Border>
+                            <Border Background="#F0F0E8" CornerRadius="4" Padding="9,3" Margin="0,0,6,0">
+                                <TextBlock x:Name="SkillCategoryText" FontSize="11" Foreground="#3A3A35" />
+                            </Border>
+                            <Border Background="#F0F0E8" CornerRadius="4" Padding="9,3" Margin="0,0,6,0">
+                                <TextBlock x:Name="SkillPowerText" FontSize="11" Foreground="#3A3A35" />
+                            </Border>
+                            <Border Background="#F0F0E8" CornerRadius="4" Padding="9,3">
+                                <TextBlock x:Name="SkillCostText" FontSize="11" Foreground="#3A3A35" />
+                            </Border>
+                        </StackPanel>
+
+                        <Border Background="#F8F8F2" BorderBrush="#ECECE3" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="技能描述" Style="{StaticResource SectionTitle}" />
+                                <TextBlock x:Name="SkillDescriptionText" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Theme.textSecondary}"
+                                           FontSize="{DynamicResource Theme.Font.body}" LineHeight="22"
+                                           Margin="0,7,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,16,0,8">
+                            <TextBlock Text="可学习精灵" Style="{StaticResource SectionTitle}" />
+                            <TextBlock x:Name="SkillLearnerCountText" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" FontSize="10.5"
+                                       Foreground="{DynamicResource Theme.textSecondary}" />
+                        </Grid>
+
+                        <Border Background="#F3F3ED" Height="28">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="1.1*" />
+                                    <ColumnDefinition Width="0.7*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="精灵" Margin="10,0,0,0" VerticalAlignment="Center"
+                                           FontSize="10.5" Foreground="#7C7C73" />
+                                <TextBlock Grid.Column="1" Text="方式" VerticalAlignment="Center"
+                                           FontSize="10.5" Foreground="#7C7C73" />
+                                <TextBlock Grid.Column="2" Text="等级" VerticalAlignment="Center"
+                                           FontSize="10.5" Foreground="#7C7C73" />
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="SkillLearnersList" Height="390"
+                                  Background="{DynamicResource Theme.cardBackground}"
+                                  BorderBrush="{DynamicResource Theme.cardBorder}" BorderThickness="1"
+                                  Foreground="#3A3A35"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  SelectionChanged="OnSkillLearnerSelected">
+                            <ListView.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
+                            </ListView.Resources>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListViewItem">
+                                                <Border x:Name="Bd" Background="Transparent"
+                                                        BorderBrush="#F1F1EA" BorderThickness="0,0,0,1">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#F8F8F3" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#EEF6E8" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Height="42">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="1.1*" />
+                                            <ColumnDefinition Width="0.7*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" Margin="8,0,0,0"
+                                                    VerticalAlignment="Center">
+                                            <Image Source="{Binding IconPath, Converter={StaticResource IconPathConverter}}"
+                                                   Width="32" Height="32" Stretch="Uniform" />
+                                            <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="11.5"
+                                                           Foreground="#2A2A25" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="9.5"
+                                                           Foreground="#8A8A80" Margin="0,1,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding MethodLabel}"
+                                                   VerticalAlignment="Center" FontSize="11" />
+                                        <TextBlock Grid.Column="2" Text="{Binding LevelLabel}"
+                                                   VerticalAlignment="Center" FontSize="11" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- T13.3：属性克制占位页（typeChart 为空时不编造倍率） -->
+        <ScrollViewer x:Name="TypeScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
+            </ScrollViewer.Resources>
+            <Border Margin="16" Height="688"
+                    Background="{DynamicResource Theme.listBackground}"
+                    BorderBrush="{DynamicResource Theme.listBorder}" BorderThickness="1"
+                    CornerRadius="12">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="属性克制" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Theme.listText}" />
+                            <TextBlock Text="18 属性 · 攻击方 / 防守方视角" FontSize="10.5"
+                                       Foreground="{DynamicResource Theme.listSubText}"
+                                       Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button x:Name="SpiritTab3" Content="精灵" Style="{StaticResource TabButton}"
+                                    Click="OnTabClick" />
+                            <Button x:Name="SkillTab3" Content="技能" Style="{StaticResource TabButton}"
+                                    Margin="2,0,0,0" Click="OnTabClick" />
+                            <Button x:Name="TypeTab3" Content="属性" Style="{StaticResource TabButton}"
+                                    Tag="active" Margin="2,0,0,0" Click="OnTabClick" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Grid.Row="1" Background="#1A1A1A" CornerRadius="10" Margin="0,16,0,0">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    MaxWidth="600" Margin="24">
+                            <TextBlock Text="暂无可靠的属性克制数据" FontSize="22" FontWeight="SemiBold"
+                                       Foreground="#E6E6E6" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="TypeDataStatusText"
+                                       Text="compendium.json 的 typeChart 为空。为避免误导，本页不展示猜测倍率。"
+                                       Foreground="#9A9A9A" FontSize="12" TextWrapping="Wrap"
+                                       TextAlignment="Center" LineHeight="20" Margin="0,10,0,0" />
+                            <WrapPanel x:Name="TypeBadgePanel" HorizontalAlignment="Center"
+                                       Margin="0,18,0,0" />
+                            <TextBlock Text="后续找到官方 / Roco Showdown / BiliWiki 可靠来源后，再补 18×18 矩阵、攻防切换与来源标注。"
+                                       Foreground="#777777" FontSize="10.5" TextWrapping="Wrap"
+                                       TextAlignment="Center" LineHeight="18" Margin="0,18,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
         </ScrollViewer>
 
         <StackPanel x:Name="EmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center"

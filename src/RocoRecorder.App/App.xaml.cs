@@ -1052,6 +1052,17 @@ public partial class App : Application
                 var fireCount = main.CompendiumFilterCountForTest("", "火");
                 var keywordCount = main.CompendiumFilterCountForTest("迪莫", "全部属性");
                 main.CompendiumFilterCountForTest("", "全部属性");
+
+                var totalSpirits = main.CompendiumTotalSpiritCountForTest;
+                main.CompendiumSetSortForTest("dex-desc");
+                var dexDescFirst = main.CompendiumFirstVisibleDexForTest;
+                main.CompendiumSetSortForTest("total-desc");
+                var totalDescFirstTotal = main.CompendiumFirstVisibleTotalForTest;
+                main.CompendiumSetSortForTest("name");
+                var nameSortFirst = main.CompendiumFirstVisibleSpiritForTest;
+                main.CompendiumSetSortForTest("dex-asc");
+                var dexAscFirst = main.CompendiumFirstVisibleDexForTest;
+
                 var clickPage = main.CompendiumClickFirstRowForTest();
                 var defaultTitle = main.CompendiumSelectForTest("spirit-1");
                 var defaultSkills = main.CompendiumSkillCountForTest;
@@ -1067,6 +1078,26 @@ public partial class App : Application
 
                 var evolutionTitle = main.CompendiumSelectForTest("spirit-13");
 
+                var skillCount = main.CompendiumSkillCatalogCountForTest;
+                var skillsTab = main.CompendiumShowTabForTest("skills");
+                var fireSkillCount = main.CompendiumSkillFilterCountForTest("", "火", null);
+                var allSkillCount = main.CompendiumClearSkillFiltersForTest();
+                var firstSkillName = main.CompendiumOpenFirstSkillForTest();
+                var skillDetailPage = main.CompendiumSkillPageModeForTest;
+                var learnerCount = main.CompendiumSkillLearnerCountForTest;
+                var firstLearner = main.CompendiumFirstSkillLearnerForTest;
+                var skillBackPage = main.CompendiumBackFromSkillDetailForTest();
+                var learnerTitle = main.CompendiumOpenFirstLearnerForTest();
+                var returnSkillPage = main.CompendiumBackToSkillForTest();
+                main.CompendiumBackFromSkillDetailForTest();
+                var reopenedSkillPage = main.CompendiumOpenFirstSkillForTest();
+                var reopenedSkillMode = main.CompendiumSkillPageModeForTest;
+                var typesTab = main.CompendiumShowTabForTest("types");
+                var typePlaceholder = main.CompendiumTypePlaceholderForTest;
+                var typeBadges = main.CompendiumTypeBadgeCountForTest;
+                main.CompendiumShowTabForTest("spirits");
+                var clearedCount = main.CompendiumClearFiltersForTest();
+
                 var ok = species >= 460
                          && species <= 700
                          && realized > 0
@@ -1075,6 +1106,11 @@ public partial class App : Application
                          && initialPage == "list"
                          && fireCount > 0 && fireCount < species
                          && keywordCount == 1
+                         && totalSpirits == 466
+                         && dexDescFirst == 466
+                         && dexAscFirst == 1
+                         && totalDescFirstTotal >= 800
+                         && nameSortFirst == "阿米亚特"
                          && clickPage == "detail"
                          && defaultTitle == "迪莫"
                          && defaultSkills > 0
@@ -1084,7 +1120,24 @@ public partial class App : Application
                          && formTitle.Contains("圣光", StringComparison.Ordinal)
                          && formSkills > 0
                          && formVariants >= 5
-                         && evolutionTitle == "火神";
+                         && evolutionTitle == "火神"
+                         && skillCount == 579
+                         && skillsTab == "skills"
+                         && fireSkillCount > 0 && fireSkillCount < skillCount
+                         && allSkillCount == 579
+                         && firstSkillName.Length > 0
+                         && skillDetailPage == "detail"
+                         && learnerCount > 0
+                         && firstLearner.Length > 0
+                         && skillBackPage == "list"
+                         && learnerTitle.Length > 0
+                         && returnSkillPage == "detail"
+                         && reopenedSkillPage == firstSkillName
+                         && reopenedSkillMode == "detail"
+                         && typesTab == "types"
+                         && typePlaceholder.Length > 0
+                         && typeBadges == 18
+                         && clearedCount == 466;
 
                 result["species"] = species;
                 result["realizedRows"] = realized;
@@ -1092,6 +1145,11 @@ public partial class App : Application
                 result["initialPage"] = initialPage;
                 result["fireFilterCount"] = fireCount;
                 result["keywordFilterCount"] = keywordCount;
+                result["totalSpirits"] = totalSpirits;
+                result["dexDescFirst"] = dexDescFirst;
+                result["dexAscFirst"] = dexAscFirst;
+                result["totalDescFirstTotal"] = totalDescFirstTotal;
+                result["nameSortFirst"] = nameSortFirst;
                 result["clickPage"] = clickPage;
                 result["defaultTitle"] = defaultTitle;
                 result["defaultSkills"] = defaultSkills;
@@ -1103,6 +1161,23 @@ public partial class App : Application
                 result["formSkills"] = formSkills;
                 result["formVariants"] = formVariants;
                 result["evolutionTitle"] = evolutionTitle;
+                result["skillCount"] = skillCount;
+                result["skillsTab"] = skillsTab;
+                result["fireSkillCount"] = fireSkillCount;
+                result["allSkillCount"] = allSkillCount;
+                result["firstSkillName"] = firstSkillName;
+                result["skillDetailPage"] = skillDetailPage;
+                result["learnerCount"] = learnerCount;
+                result["firstLearner"] = firstLearner;
+                result["skillBackPage"] = skillBackPage;
+                result["learnerTitle"] = learnerTitle;
+                result["returnSkillPage"] = returnSkillPage;
+                result["reopenedSkillName"] = reopenedSkillPage;
+                result["reopenedSkillPage"] = reopenedSkillMode;
+                result["typesTab"] = typesTab;
+                result["typePlaceholder"] = typePlaceholder;
+                result["typeBadges"] = typeBadges;
+                result["clearedCount"] = clearedCount;
                 result["ok"] = ok;
                 code = ok ? 0 : 1;
             }
@@ -1317,6 +1392,19 @@ public partial class App : Application
                     if (args.Contains("skills:1"))
                     {
                         window.CompendiumScrollToSkillsForTest();
+                        await Task.Delay(500);
+                    }
+
+                    var tabArg = args.FirstOrDefault(a => a.StartsWith("tab:", StringComparison.OrdinalIgnoreCase));
+                    if (tabArg is not null)
+                    {
+                        window.CompendiumShowTabForTest(tabArg[4..]);
+                        await Task.Delay(500);
+                    }
+
+                    if (args.Contains("skilldetail:1"))
+                    {
+                        window.CompendiumOpenFirstSkillForTest();
                         await Task.Delay(500);
                     }
                 }
