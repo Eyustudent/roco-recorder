@@ -1,0 +1,27 @@
+# 构建产物
+bin/
+obj/
+build-t*/
+artifacts/
+dist/
+
+# IDE / 用户配置
+.vs/
+.vscode/
+*.user
+*.suo
+*.DotSettings.user
+
+# 本地依赖与诊断
+.nuget/
+.dotnet-home/
+*.log
+capture.log*
+
+# 测试产物（本地自检生成）
+*-assets/
+rectest-*.json
+uitest-*.json
+hotkey-*.json
+settingstest-*.json
+pkg-*.json

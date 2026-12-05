@@ -1,0 +1,101 @@
+<Window x:Class="RocoRecorder.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RocoRecorder 设置"
+        Width="580" Height="680" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+    <!-- 深色窗口里放一张浅色卡片：控件全部用系统默认配色，避免“黑底黑字”。 -->
+    <Border Background="#F4F4F4" CornerRadius="8" Margin="12"
+            TextElement.Foreground="#1B1B1B" TextElement.FontSize="13">
+        <Grid Margin="18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="保存目录" VerticalAlignment="Center" Margin="0,6" />
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="OutputBox" Height="28" VerticalContentAlignment="Center" Margin="0,6" />
+            <Button Grid.Row="0" Grid.Column="2" Content="浏览…" Width="72" Height="28" Margin="8,6,0,6"
+                    Click="OnBrowseClick" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="录制分辨率" VerticalAlignment="Center" Margin="0,6" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,6">
+                <ComboBox x:Name="ResolutionCombo" Width="140" Height="28" VerticalContentAlignment="Center">
+                    <ComboBoxItem Tag="0">原始窗口尺寸</ComboBoxItem>
+                    <ComboBoxItem Tag="1080">1080p</ComboBoxItem>
+                    <ComboBoxItem Tag="720">720p</ComboBoxItem>
+                    <ComboBoxItem Tag="480">480p</ComboBoxItem>
+                </ComboBox>
+                <TextBlock Text="只缩小不放大；宽度按比例自动取偶数" Foreground="#666666"
+                           VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="录制帧率" VerticalAlignment="Center" Margin="0,6" />
+            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="FpsCombo" Width="140" Height="28" HorizontalAlignment="Left"
+                      VerticalContentAlignment="Center" Margin="0,6">
+                <ComboBoxItem Tag="30">30 fps</ComboBoxItem>
+                <ComboBoxItem Tag="60">60 fps</ComboBoxItem>
+                <ComboBoxItem Tag="120">120 fps</ComboBoxItem>
+            </ComboBox>
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="录制码率" VerticalAlignment="Center" Margin="0,6" />
+            <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,6">
+                <TextBox x:Name="BitrateBox" Width="110" Height="28" VerticalContentAlignment="Center" />
+                <TextBlock Text="kbps（500–100000），越高越清晰、文件越大" Foreground="#666666"
+                           VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="倒计时" VerticalAlignment="Center" Margin="0,6" />
+            <ComboBox Grid.Row="4" Grid.Column="1" x:Name="CountdownCombo" Width="140" Height="28" HorizontalAlignment="Left"
+                      VerticalContentAlignment="Center" Margin="0,6">
+                <ComboBoxItem Tag="0">关闭</ComboBoxItem>
+                <ComboBoxItem Tag="3">3 秒</ComboBoxItem>
+                <ComboBoxItem Tag="5">5 秒</ComboBoxItem>
+            </ComboBox>
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="指示窗" VerticalAlignment="Center" Margin="0,6" />
+            <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,6">
+                <CheckBox x:Name="IndicatorCheck" Content="录制时显示屏幕角落的 REC 指示" VerticalAlignment="Center" />
+                <ComboBox x:Name="CornerCombo" Width="110" Height="26" Margin="16,0,0,0" VerticalContentAlignment="Center">
+                    <ComboBoxItem Tag="TopRight">右上角</ComboBoxItem>
+                    <ComboBoxItem Tag="TopLeft">左上角</ComboBoxItem>
+                    <ComboBoxItem Tag="BottomRight">右下角</ComboBoxItem>
+                    <ComboBoxItem Tag="BottomLeft">左下角</ComboBoxItem>
+                </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,8,0,0">
+                <CheckBox x:Name="AudioCheck" Content="录制系统声音（WASAPI loopback）" Margin="0,4" />
+                <CheckBox x:Name="ConvertCheck" Content="停止后自动把 MKV 转封装为 MP4（失败保留 MKV）" Margin="0,4" />
+                <CheckBox x:Name="BeepCheck" Content="开始/停止时播放提示音" Margin="0,4" />
+                <CheckBox x:Name="NotifyCheck" Content="开始/停止时显示托盘通知" Margin="0,4" />
+                <CheckBox x:Name="TrayCheck" Content="关闭窗口时最小化到托盘（默认关闭即退出）" Margin="0,4" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="3" x:Name="SpaceText"
+                       Foreground="#555555" VerticalAlignment="Bottom" Margin="0,12,0,0" />
+
+            <StackPanel Grid.Row="9" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal"
+                        HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="恢复默认" Width="96" Height="30" Margin="0,0,8,0" Click="OnResetClick" />
+                <Button Content="打开配置目录" Width="112" Height="30" Margin="0,0,8,0" Click="OnOpenConfigClick" />
+                <Button Content="保存" Width="88" Height="30" IsDefault="True" Margin="0,0,8,0" Click="OnSaveClick" />
+                <Button Content="取消" Width="88" Height="30" IsCancel="True" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>
