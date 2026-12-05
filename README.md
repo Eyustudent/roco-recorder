@@ -17,7 +17,7 @@
 - **磁盘守护**：开始前剩余空间 < 2 GB 警告、< 1 GB 拒绝；录制中 < 1 GB 自动停止并保存。
 - **命名规则**：`{进程名}_{yyyyMMdd_HHmmss}.mp4`，同名自动追加 `_2`…`_999`。
 - **可配置**：保存目录、分辨率（原始/1080p/720p/480p，只缩小不放大）、帧率（30/60/120）、码率（500–100000 kbps）、提示音、托盘通知、关闭到托盘。
-- **内置图鉴**：随程序附带 `compendium@1` 数据包（466 物种 / 621 形态 / 579 技能），左侧物种列表虚拟化，右侧展示头像、属性、种族值、特性、进化链、形态与技能池；不联网、无导入 UI。
+- **内置图鉴**：随程序附带 `compendium@1` 数据包（466 物种 / 621 形态 / 579 技能），左侧物种列表虚拟化，右侧大立绘、六边形能力雷达、总种族值、特性、进化链、形态与技能池；不联网、无导入 UI。
 
 ![图鉴](docs/images/compendium.png)
 
@@ -52,7 +52,7 @@ dotnet publish .\src\RocoRecorder.App\RocoRecorder.App.csproj -c Release -r win-
   -p:DebugType=None -p:DebugSymbols=false -o .\dist\publish
 ```
 
-产物为单个 `RocoRecorder.exe`（约 78 MB），外加 `data\compendium.json` 与 `data\icons\`（图鉴数据，必须与 exe 同目录）。首次运行会把运行时解压到 `%TEMP%\.net\RocoRecorder`。
+产物为单个 `RocoRecorder.exe`（约 78 MB），外加 `data\compendium.json` 与 `data\icons\`（图鉴数据，约 32 MB，必须与 exe 同目录）。首次运行会把运行时解压到 `%TEMP%\.net\RocoRecorder`。
 
 ## 使用
 

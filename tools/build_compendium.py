@@ -92,7 +92,7 @@ def main() -> None:
     parser.add_argument("--source", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--icons", action="store_true")
-    parser.add_argument("--icon-size", type=int, default=96)
+    parser.add_argument("--icon-size", type=int, default=256)
     args = parser.parse_args()
 
     raw = json.loads(Path(args.source).read_text(encoding="utf-8"))

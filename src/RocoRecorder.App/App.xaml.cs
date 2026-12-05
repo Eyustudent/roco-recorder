@@ -1046,6 +1046,9 @@ public partial class App : Application
                 var defaultFirstSkill = main.CompendiumFirstSkillForTest;
                 var defaultVariants = main.CompendiumVariantCountForTest;
 
+                var nextTitle = main.CompendiumMoveSpeciesForTest(1);
+                var prevTitle = main.CompendiumMoveSpeciesForTest(-1);
+
                 var formTitle = main.CompendiumShowSpiritForTest("spirit-2");
                 var formSkills = main.CompendiumSkillCountForTest;
                 var formVariants = main.CompendiumVariantCountForTest;
@@ -1060,6 +1063,8 @@ public partial class App : Application
                          && defaultTitle == "迪莫"
                          && defaultSkills > 0
                          && defaultVariants >= 5
+                         && nextTitle == "喵喵"
+                         && prevTitle == "迪莫"
                          && formTitle.Contains("圣光", StringComparison.Ordinal)
                          && formSkills > 0
                          && formVariants >= 5
@@ -1072,6 +1077,8 @@ public partial class App : Application
                 result["defaultSkills"] = defaultSkills;
                 result["defaultFirstSkill"] = defaultFirstSkill;
                 result["defaultVariants"] = defaultVariants;
+                result["nextTitle"] = nextTitle;
+                result["prevTitle"] = prevTitle;
                 result["formTitle"] = formTitle;
                 result["formSkills"] = formSkills;
                 result["formVariants"] = formVariants;

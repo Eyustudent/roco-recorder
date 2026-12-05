@@ -9,19 +9,15 @@ namespace RocoRecorder.Compendium;
 /// <summary>T12 图鉴页：左侧物种列表（虚拟化）+ 右侧详情（种族值、特性、进化、变体、技能池）。</summary>
 public partial class CompendiumView : UserControl
 {
-    private static readonly string[] StatLabels = ["HP", "攻击", "魔攻", "防御", "魔防", "速度"];
-
-    private readonly TextBlock[] _statValues = new TextBlock[6];
-    private readonly ProgressBar[] _statBars = new ProgressBar[6];
     private readonly List<SpiritRow> _rows = [];
 
     private CompendiumSnapshot _snapshot = new(null, "未加载", null);
     private CompendiumCatalog? _catalog;
+    private Spirit? _currentSpirit;
 
     public CompendiumView()
     {
         InitializeComponent();
-        BuildStatRows();
         Refresh();
     }
 
@@ -63,6 +59,13 @@ public partial class CompendiumView : UserControl
         }
 
         SelectSpirit(spirit);
+        return NameText.Text;
+    }
+
+    /// <summary>供 --compendiumtest 按物种顺序前后切换，返回切换后的详情标题。</summary>
+    public string MoveSpeciesForTest(int delta)
+    {
+        MoveSpecies(delta);
         return NameText.Text;
     }
 
@@ -153,12 +156,21 @@ public partial class CompendiumView : UserControl
         DetailPanel.Visibility = Visibility.Visible;
         EmptyHint.Visibility = Visibility.Collapsed;
 
+        _currentSpirit = spirit;
         var species = _catalog.FindSpecies(spirit) ?? spirit;
-        DetailIcon.Source = IconPathConverter.Load(_snapshot.IconPath(spirit), 192);
+        DetailIcon.Source = IconPathConverter.Load(_snapshot.IconPath(spirit), 256);
+        DexBadgeText.Text = $"NO.{spirit.DexNo:000}";
         NameText.Text = spirit.Name;
-        DexText.Text = $"NO.{spirit.DexNo:000} · {spirit.Id}" +
-                       (string.IsNullOrWhiteSpace(spirit.FormName) ? "" : $" · {spirit.FormName}") +
-                       (species.Id != spirit.Id ? $" · 物种 {species.Name}" : "");
+        NameEnText.Text = spirit.NameEn ?? "";
+        NameEnText.Visibility = string.IsNullOrWhiteSpace(NameEnText.Text)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        FormNameText.Text = spirit.FormName ?? "";
+        FormNameText.Visibility = string.IsNullOrWhiteSpace(FormNameText.Text)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        DexText.Text = $"NO.{spirit.DexNo:000} · {spirit.Id}";
+        SpeciesRefText.Text = species.Id != spirit.Id ? $"所属物种：{species.Name}" : "";
 
         var aliases = spirit.Aliases ?? [];
         AliasText.Text = aliases.Count > 0 ? "别名：" + string.Join("、", aliases) : "";
@@ -211,79 +223,10 @@ public partial class CompendiumView : UserControl
         });
     }
 
-    private void BuildStatRows()
-    {
-        StatsHost.Children.Clear();
-        for (var index = 0; index < StatLabels.Length; index++)
-        {
-            var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var label = new TextBlock
-            {
-                Text = StatLabels[index],
-                Foreground = new SolidColorBrush(Color.FromRgb(0xB8, 0xB8, 0xB8)),
-                FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-
-            var value = new TextBlock
-            {
-                Text = "—",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xE6)),
-                FontSize = 11.5,
-                TextAlignment = TextAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 8, 0),
-            };
-
-            var bar = new ProgressBar
-            {
-                Maximum = 180,
-                Height = 7,
-                Background = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
-                Foreground = new SolidColorBrush(Color.FromRgb(0x6F, 0xBF, 0x73)),
-                BorderThickness = new Thickness(0),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-
-            Grid.SetColumn(label, 0);
-            Grid.SetColumn(value, 1);
-            Grid.SetColumn(bar, 2);
-            grid.Children.Add(label);
-            grid.Children.Add(value);
-            grid.Children.Add(bar);
-
-            _statValues[index] = value;
-            _statBars[index] = bar;
-            StatsHost.Children.Add(grid);
-        }
-    }
-
     private void BuildStats(SpiritStats? stats)
     {
-        if (stats is null)
-        {
-            StatTotalText.Text = "未知";
-            for (var index = 0; index < _statValues.Length; index++)
-            {
-                _statValues[index].Text = "—";
-                _statBars[index].Value = 0;
-            }
-
-            return;
-        }
-
-        var values = new[] { stats.Hp, stats.Atk, stats.Spa, stats.Def, stats.Spd, stats.Spe };
-        for (var index = 0; index < values.Length; index++)
-        {
-            _statValues[index].Text = values[index].ToString();
-            _statBars[index].Value = values[index];
-        }
-
-        StatTotalText.Text = $"总和 {stats.Total}";
+        Radar.SetStats(stats);
+        StatTotalText.Text = stats?.Total.ToString() ?? "—";
     }
 
     private void BuildAbilities(IReadOnlyList<Ability>? abilities)
@@ -291,7 +234,12 @@ public partial class CompendiumView : UserControl
         AbilitiesHost.Children.Clear();
         if (abilities is null || abilities.Count == 0)
         {
-            AbilitiesHost.Children.Add(new TextBlock { Text = "未知", Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A)) });
+            AbilitiesHost.Children.Add(new TextBlock
+            {
+                Text = "未知",
+                Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x80)),
+                FontSize = 12,
+            });
             return;
         }
 
@@ -303,6 +251,7 @@ public partial class CompendiumView : UserControl
                 Text = string.IsNullOrWhiteSpace(ability.Name) ? "未知特性" : ability.Name,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 12.5,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x20)),
             });
             if (!string.IsNullOrWhiteSpace(ability.Text))
             {
@@ -310,18 +259,21 @@ public partial class CompendiumView : UserControl
                 {
                     Text = ability.Text,
                     TextWrapping = TextWrapping.Wrap,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x5E)),
                     FontSize = 11.5,
-                    Margin = new Thickness(0, 2, 0, 0),
+                    Margin = new Thickness(0, 3, 0, 0),
+                    LineHeight = 18,
                 });
             }
 
             AbilitiesHost.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2A)),
-                CornerRadius = new CornerRadius(5),
-                Padding = new Thickness(9),
-                Margin = new Thickness(0, 0, 0, 6),
+                Background = new SolidColorBrush(Color.FromRgb(0xF8, 0xF8, 0xF2)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0xEC, 0xEC, 0xE3)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(11),
+                Margin = new Thickness(0, 0, 0, 7),
                 Child = panel,
             });
         }
@@ -341,9 +293,62 @@ public partial class CompendiumView : UserControl
         EvolutionCard.Visibility = Visibility.Visible;
         foreach (var target in targets)
         {
+            if (EvolutionPanel.Children.Count > 0)
+            {
+                EvolutionPanel.Children.Add(new TextBlock
+                {
+                    Text = "→",
+                    FontSize = 18,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xB5, 0xB5, 0xAA)),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(8, 18, 8, 0),
+                });
+            }
+
             var active = string.Equals(target.Id, spirit.Id, StringComparison.OrdinalIgnoreCase);
-            EvolutionPanel.Children.Add(MakeChip(target.Name, active, () => SelectSpirit(target)));
+            EvolutionPanel.Children.Add(MakeEvolutionCard(target, active));
         }
+    }
+
+    private Button MakeEvolutionCard(Spirit target, bool active)
+    {
+        var panel = new StackPanel { Width = 88 };
+        panel.Children.Add(new Image
+        {
+            Source = IconPathConverter.Load(_snapshot.IconPath(target), 96),
+            Width = 62,
+            Height = 62,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = target.Name,
+            FontSize = 11,
+            FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
+            Foreground = new SolidColorBrush(active
+                ? Color.FromRgb(0x2F, 0x5D, 0x2A)
+                : Color.FromRgb(0x3A, 0x3A, 0x35)),
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 5, 0, 0),
+        });
+
+        var button = new Button
+        {
+            Content = panel,
+            Style = (Style)FindResource("EvolutionButton"),
+            Background = new SolidColorBrush(active
+                ? Color.FromRgb(0xE9, 0xF4, 0xE3)
+                : Color.FromRgb(0xF7, 0xF7, 0xF2)),
+            BorderBrush = new SolidColorBrush(active
+                ? Color.FromRgb(0x6F, 0xAF, 0x5F)
+                : Color.FromRgb(0xE4, 0xE4, 0xDA)),
+            Margin = new Thickness(0, 0, 0, 4),
+            ToolTip = target.Id,
+        };
+        button.Click += (_, _) => SelectSpirit(target);
+        return button;
     }
 
     private void BuildVariants(Spirit spirit, Spirit species)
@@ -378,14 +383,44 @@ public partial class CompendiumView : UserControl
             Content = text,
             Style = (Style)FindResource("ChipButton"),
             Background = new SolidColorBrush(active
-                ? Color.FromRgb(0x3E, 0x5A, 0x3E)
-                : Color.FromRgb(0x2D, 0x2D, 0x2D)),
+                ? Color.FromRgb(0xDF, 0xEF, 0xD8)
+                : Color.FromRgb(0xF2, 0xF2, 0xEC)),
             BorderBrush = new SolidColorBrush(active
-                ? Color.FromRgb(0x6F, 0xBF, 0x73)
-                : Color.FromRgb(0x3C, 0x3C, 0x3C)),
+                ? Color.FromRgb(0x6F, 0xAF, 0x5F)
+                : Color.FromRgb(0xDE, 0xDE, 0xD4)),
+            Foreground = new SolidColorBrush(active
+                ? Color.FromRgb(0x2F, 0x5D, 0x2A)
+                : Color.FromRgb(0x33, 0x33, 0x2F)),
+            Margin = new Thickness(0, 0, 7, 7),
         };
         button.Click += (_, _) => onClick();
         return button;
+    }
+
+    private void OnPrevClick(object sender, RoutedEventArgs e) => MoveSpecies(-1);
+
+    private void OnNextClick(object sender, RoutedEventArgs e) => MoveSpecies(1);
+
+    private void MoveSpecies(int delta)
+    {
+        if (_catalog is null || _catalog.Species.Count == 0)
+        {
+            return;
+        }
+
+        var current = _catalog.FindSpecies(_currentSpirit) ?? _currentSpirit;
+        var index = 0;
+        for (var i = 0; i < _catalog.Species.Count; i++)
+        {
+            if (string.Equals(_catalog.Species[i].Id, current?.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        var next = (index + delta + _catalog.Species.Count) % _catalog.Species.Count;
+        SelectSpirit(_catalog.Species[next]);
     }
 
     private void SelectSpirit(Spirit spirit)

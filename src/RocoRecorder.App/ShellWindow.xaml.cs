@@ -261,5 +261,7 @@ public partial class ShellWindow : Window
 
     public string CompendiumShowSpiritForTest(string id) => Compendium.ShowSpiritForTest(id);
 
+    public string CompendiumMoveSpeciesForTest(int delta) => Compendium.MoveSpeciesForTest(delta);
+
     public void CompendiumScrollToSkillsForTest() => Compendium.ScrollToSkillsForTest();
 }
