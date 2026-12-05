@@ -108,6 +108,26 @@ public partial class LayoutEditorWindow : Window
 
     public void SelectForTest(string id) => SelectCard(id);
 
+    public void SelectElementForTest(string card, string element)
+    {
+        SelectCard(card);
+        Preview.LayoutCanvas.SelectElement(card, element);
+        UpdateElementPosition();
+    }
+
+    public void SelectThemeForTest(string tag)
+    {
+        foreach (var item in ElementCombo.Items)
+        {
+            if (item is ComboBoxItem comboItem &&
+                string.Equals(comboItem.Tag as string, tag, StringComparison.Ordinal))
+            {
+                ElementCombo.SelectedItem = comboItem;
+                return;
+            }
+        }
+    }
+
     public void ApplyRectForTest(string id, double x, double y, double w, double h)
     {
         var item = _layout.Find(id, _page);
@@ -587,7 +607,12 @@ public partial class LayoutEditorWindow : Window
                 AddColorRow("网格", "radarGrid");
                 AddColorRow("轴线", "radarAxis");
                 AddColorRow("轴标签", "radarLabel");
-                AddColorRow("数值", "radarValue");
+                AddColorRow("生命数值", "radarValueHp");
+                AddColorRow("物攻数值", "radarValueAtk");
+                AddColorRow("魔攻数值", "radarValueSpa");
+                AddColorRow("速度数值", "radarValueSpe");
+                AddColorRow("魔防数值", "radarValueSpd");
+                AddColorRow("物防数值", "radarValueDef");
                 AddNumberRow("宽度", "radarWidth", 280, 560);
                 AddNumberRow("高度", "radarHeight", 220, 380);
                 AddNumberRow("数值上限", "radarMax", 80, 300);

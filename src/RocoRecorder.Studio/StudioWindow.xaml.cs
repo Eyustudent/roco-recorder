@@ -60,6 +60,10 @@ public partial class StudioWindow : Window
 
     public bool ElementShowValuesForTest => CompendiumPreview.ElementShowValuesForTest;
 
+    public bool RadarHitTestForTest => CompendiumPreview.RadarHitTestForTest;
+
+    public Color RadarValueColorForTest(int index) => CompendiumPreview.RadarValueColorForTest(index);
+
     public Color? ElementButtonBackgroundForTest => CompendiumPreview.ElementButtonBackgroundForTest;
 
     public void ApplyThemeForTest(ThemeConfig theme) => CompendiumPreview.ApplyThemeForTest(theme);

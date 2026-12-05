@@ -157,6 +157,10 @@ public partial class CompendiumView : UserControl
 
     public bool ElementShowValuesForTest => Radar.ShowValuesForTest;
 
+    public bool RadarHitTestForTest => Radar.IsHitTestVisible;
+
+    public Color RadarValueColorForTest(int index) => Radar.ValueColorForTest(index);
+
     public Color? ElementButtonBackgroundForTest =>
         Resources["Theme.E.buttonBackground"] is SolidColorBrush brush ? brush.Color : null;
 

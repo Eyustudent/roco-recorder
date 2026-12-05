@@ -678,6 +678,8 @@ public partial class App : Application
                 theme.Radii["card"] = 20;
                 theme.Fonts["heroName"] = 40;
                 theme.Elements.Colors["buttonBackground"] = "#123456";
+                theme.Elements.Colors["radarValueHp"] = "#112233";
+                theme.Elements.Colors["radarValueAtk"] = "#445566";
                 theme.Elements.Numbers["radarWidth"] = 500;
                 theme.Elements.Flags["radarShowValues"] = false;
                 window.ApplyThemeForTest(theme);
@@ -689,14 +691,18 @@ public partial class App : Application
                                && accentColor == Colors.Red;
                 var buttonOk = window.ElementButtonBackgroundForTest == Color.FromRgb(0x12, 0x34, 0x56);
                 var radarOk = Math.Abs(window.ElementRadarWidthForTest - 500) < 0.01
-                              && !window.ElementShowValuesForTest;
+                              && !window.ElementShowValuesForTest
+                              && window.RadarHitTestForTest;
+                var radarColorsOk = window.RadarValueColorForTest(0) == Color.FromRgb(0x11, 0x22, 0x33)
+                                    && window.RadarValueColorForTest(1) == Color.FromRgb(0x44, 0x55, 0x66);
                 var ok = window.CardRadiusForTest == "20"
                          && Math.Abs(window.HeroNameFontForTest - 40) < 0.01
                          && loaded.Radii["card"] == 20
                          && loaded.Fonts["heroName"] == 40
                          && accentOk
                          && buttonOk
-                         && radarOk;
+                         && radarOk
+                         && radarColorsOk;
                 result["themePath"] = themePath;
                 result["backup"] = backup;
                 result["cardRadius"] = window.CardRadiusForTest;
@@ -704,6 +710,7 @@ public partial class App : Application
                 result["accent"] = loaded.Colors["accent"];
                 result["buttonOk"] = buttonOk;
                 result["radarOk"] = radarOk;
+                result["radarColorsOk"] = radarColorsOk;
                 result["ok"] = ok;
                 window.ApplyThemeForTest(ThemeConfig.Defaults());
                 code = ok ? 0 : 1;
@@ -976,6 +983,15 @@ public partial class App : Application
                 var detail = args.Contains("detail:1");
                 window.SetPageForTest(detail ? "detail" : "list");
                 window.SelectForTest(detail ? "hero" : "list");
+                if (detail && args.Contains("element:1"))
+                {
+                    window.SelectElementForTest("hero", "radar");
+                }
+
+                if (args.Contains("theme:radar"))
+                {
+                    window.SelectThemeForTest("radar");
+                }
                 if (args.Contains("move:1"))
                 {
                     window.MoveCardForTest(detail ? "hero" : "list", 96, 260);

@@ -1017,6 +1017,51 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 
 ---
 
+## 23. 雷达可直接拖动与逐轴数值颜色（2026-12-05）
+
+### 23.1 问题与修复
+
+- 现象：布局编辑器里点不中雷达，无法拖动；§22 映射了 `hero/radar`，但 `StatRadar` 构造函数把 `IsHitTestVisible` 设为 `false`，整块雷达不参与命中。
+- 修复：
+  - `IsHitTestVisible = true`；
+  - `OnRender` 先画一个与控件等大的透明矩形（`Brushes.Transparent`），保证六边形外的空白区域也能被命中；
+  - 保留 `Tag="elem:hero:radar"`，画布的“先元素、后卡片”命中逻辑不变。
+- 现在在详情页预览中直接点雷达即可选中，拖动时右栏显示 `hero / radar X=… Y=…`，并有橙色虚线框。
+
+### 23.2 逐轴数值颜色
+
+`theme@1 → elements.colors` 新增 6 个颜色，默认与六轴顶点同色：
+
+| token | 轴 | 默认 |
+| --- | --- | --- |
+| `radarValueHp` | 生命 | `#5BAE63` |
+| `radarValueAtk` | 物攻 | `#D9563F` |
+| `radarValueSpa` | 魔攻 | `#8A63C9` |
+| `radarValueSpe` | 速度 | `#3A82C4` |
+| `radarValueSpd` | 魔防 | `#6B5AB0` |
+| `radarValueDef` | 物防 | `#E08A3C` |
+
+- `StatRadar` 按六轴顺序读取 `Theme.E.radarValueHp/Atk/Spa/Spe/Spd/Def`；旧 `radarValue` 保留为 fallback。
+- 布局编辑器右栏“六边形雷达”下提供六行“生命数值/物攻数值/…”，点色块打开取色器，实时预览；保存写入工作区 `ui/theme.json`。
+- 数值与轴标签仍分层绘制：数值在上、轴名在下，颜色只影响数值。
+
+### 23.3 验证
+
+- 构建：0 警告 0 错误。
+- `--studiotheme`：`radarColorsOk=true`（`#112233`/`#445566` 覆盖生效）、`radarOk=true`（含 `RadarHitTestForTest`），`ok=true`。
+- `--studiolayouttest`：`elementOffset=40,20`、`savedElement=40,20`、`flowRadar=none`，`ok=true`。
+- 截图：
+  - `artifacts/t12/studio-radar-theme.png`：雷达被选中（虚线框），右栏显示 `hero / radar X=0 Y=0` 与六轴颜色行；
+  - `artifacts/t12/radar-colors.png`：主程序中六轴数值分别为绿/红/紫/蓝/蓝紫/橙。
+
+### 23.4 已知限制
+
+- 只能改数值颜色；轴标签、轴名、网格、填充仍由各自 token 控制。
+- 颜色是全局主题，不是单只精灵/单个雷达实例的覆写。
+- 雷达仍只能整体拖动，不能单独拖动某个顶点数值。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -1032,3 +1077,4 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 | v0.2.7 | 2026-12-05 | 记录 E7 卡内元素全局样式：按钮/chip/进化卡/雷达/文字 token、右栏实时编辑、雷达标签修正与自检 |
 | v0.2.8 | 2026-12-05 | 记录拖动遮挡修复（选中卡片置顶）、卡片直接移动/缩放、简易取色器与自检 |
 | v0.2.9 | 2026-12-05 | 记录卡内子元素自由拖动：`elements` 偏移、直接点选/拖动/重置、选中虚线框、980 忽略偏移与自检 |
+| v0.2.10 | 2026-12-05 | 修复雷达无法命中/拖动；新增六轴数值独立颜色 token 与编辑器色块 |

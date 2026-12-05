@@ -28,6 +28,22 @@ public sealed class StatRadar : FrameworkElement
     private static readonly Brush ValueFill = Freeze(new SolidColorBrush(Color.FromArgb(0x66, 0xF2, 0xC9, 0x6B)));
     private static readonly Brush ValueStroke = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0xA4, 0x41)));
     private static readonly Brush LabelBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x7C, 0x7C, 0x73)));
+    private static readonly string[] ValueColorKeys =
+    [
+        "radarValueHp", "radarValueAtk", "radarValueSpa",
+        "radarValueSpe", "radarValueSpd", "radarValueDef",
+    ];
+
+    private static readonly Brush[] ValueBrushes =
+    [
+        Freeze(new SolidColorBrush(Colors[0])),
+        Freeze(new SolidColorBrush(Colors[1])),
+        Freeze(new SolidColorBrush(Colors[2])),
+        Freeze(new SolidColorBrush(Colors[3])),
+        Freeze(new SolidColorBrush(Colors[4])),
+        Freeze(new SolidColorBrush(Colors[5])),
+    ];
+
     private static readonly Typeface ValueTypeface = new(new FontFamily("Microsoft YaHei UI"),
         FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     private static readonly Typeface LabelTypeface = new(new FontFamily("Microsoft YaHei UI"),
@@ -38,7 +54,7 @@ public sealed class StatRadar : FrameworkElement
     public StatRadar()
     {
         SnapsToDevicePixels = true;
-        IsHitTestVisible = false;
+        IsHitTestVisible = true;
         Width = 322;
         Height = 300;
     }
@@ -50,6 +66,13 @@ public sealed class StatRadar : FrameworkElement
     }
 
     public bool ShowValuesForTest => TryFindResource("Theme.EF.radarShowValues") is not false;
+
+    public Color ValueColorForTest(int index)
+    {
+        var i = Math.Clamp(index, 0, 5);
+        var brush = FindBrush("Theme.E." + ValueColorKeys[i], ValueBrushes[i]);
+        return (brush as SolidColorBrush)?.Color ?? Colors[i];
+    }
 
     protected override void OnRender(DrawingContext drawingContext)
     {
@@ -67,7 +90,6 @@ public sealed class StatRadar : FrameworkElement
         var valueFill = FindBrush("Theme.E.radarFill", ValueFill);
         var valueStroke = FindBrush("Theme.E.radarStroke", ValueStroke);
         var labelBrush = FindBrush("Theme.E.radarLabel", LabelBrush);
-        var valueBrush = FindBrush("Theme.E.radarValue", LabelBrush);
         var max = FindDouble("Theme.EN.radarMax", 180);
         var valueFont = FindDouble("Theme.EN.radarValueFontSize", 15);
         var labelFont = FindDouble("Theme.EN.radarLabelFontSize", 10.5);
@@ -76,6 +98,9 @@ public sealed class StatRadar : FrameworkElement
         var center = new Point(width / 2, height / 2);
         var radius = Math.Max(24, Math.Min(width, height) / 2 - 50);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+
+        // 透明底让整个雷达区域都能命中，便于在 Studio 里直接拖动。
+        drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, width, height));
 
         // 三层网格（外圈略深）
         for (var ring = 1; ring <= 3; ring++)
@@ -133,6 +158,7 @@ public sealed class StatRadar : FrameworkElement
                 : StatValue(_stats, i).ToString(CultureInfo.InvariantCulture);
 
             var anchor = PointOn(center, radius + 14, i);
+            var valueBrush = FindBrush("Theme.E." + ValueColorKeys[i], ValueBrushes[i]);
             var valueText = new FormattedText(value, CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, ValueTypeface, valueFont, valueBrush, dpi);
             var labelText = new FormattedText(Labels[i], CultureInfo.CurrentUICulture,
