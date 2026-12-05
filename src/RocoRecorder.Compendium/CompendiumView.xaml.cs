@@ -35,6 +35,12 @@ public partial class CompendiumView : UserControl
     public string AccentHexForTest =>
         Resources["Theme.accent"] is SolidColorBrush brush ? CompendiumTheme.ToHex(brush.Color) : "";
 
+    public double CardRadiusForTest =>
+        Resources["Theme.Radius.card"] is CornerRadius value ? value.TopLeft : 0;
+
+    public double HeroNameFontForTest =>
+        Resources["Theme.Font.heroName"] is double value ? value : 0;
+
     public void ApplyThemeForTest(ThemeConfig config) => CompendiumTheme.Apply(this, config);
 
     public void ApplyLayoutForTest(CompendiumLayout layout) => CanvasHost.Layout = layout;

@@ -57,6 +57,12 @@ public sealed class ThemeConfig
 
     public string? GetColor(string key) =>
         Colors.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
+
+    public ThemeConfig Clone()
+    {
+        var json = JsonSerializer.Serialize(this);
+        return JsonSerializer.Deserialize<ThemeConfig>(json) ?? Defaults();
+    }
 }
 
 /// <summary>读取 ui/theme.json；缺失或损坏时回退默认主题。</summary>
@@ -107,6 +113,34 @@ public static class ThemeStore
         return File.Exists(fallback) ? fallback : null;
     }
 
+    /// <summary>写入主题；已有文件先备份，再以临时文件原子替换。</summary>
+    public static string Save(string path, ThemeConfig config)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        string? backup = null;
+        if (File.Exists(path))
+        {
+            backup = path + ".backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            File.Copy(path, backup, overwrite: true);
+        }
+
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(config, WriteOptions));
+        File.Move(temp, path, overwrite: true);
+        return backup ?? "";
+    }
+
+    private static readonly JsonSerializerOptions WriteOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -135,12 +169,25 @@ public static class CompendiumTheme
 
         foreach (var pair in defaults.Radii)
         {
-            root.Resources["Theme.Radius." + pair.Key] = pair.Value;
+            var value = config.Radii.TryGetValue(pair.Key, out var raw) ? raw : pair.Value;
+            root.Resources["Theme.Radius." + pair.Key] = new CornerRadius(Math.Clamp(value, 0, 48));
         }
 
         foreach (var pair in defaults.Spacing)
         {
-            root.Resources["Theme.Space." + pair.Key] = pair.Value;
+            var value = config.Spacing.TryGetValue(pair.Key, out var raw) ? raw : pair.Value;
+            value = Math.Clamp(value, 0, 48);
+            root.Resources["Theme.Space." + pair.Key] = value;
+            if (pair.Key == "cardPadding")
+            {
+                root.Resources["Theme.Thickness.cardPadding"] = new Thickness(value);
+            }
+        }
+
+        foreach (var pair in defaults.Fonts)
+        {
+            var value = config.Fonts.TryGetValue(pair.Key, out var raw) ? raw : pair.Value;
+            root.Resources["Theme.Font." + pair.Key] = Math.Clamp(value, 6, 64);
         }
     }
 

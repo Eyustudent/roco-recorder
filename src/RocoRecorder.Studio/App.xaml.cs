@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using RocoRecorder.Compendium;
+using RocoRecorder.Data;
 
 namespace RocoRecorder.Studio;
 
@@ -39,6 +41,24 @@ public partial class App : Application
         if (e.Args.Contains("--studioimagetest"))
         {
             RunImageTest(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--studionewspirittest"))
+        {
+            RunNewSpiritTest(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--studiotheme"))
+        {
+            RunThemeTest(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--studiothemeshot"))
+        {
+            RunThemeShot(e.Args);
             return;
         }
 
@@ -508,6 +528,211 @@ public partial class App : Application
                     // ignored
                 }
 
+                Shutdown(1);
+            }
+            finally
+            {
+                try
+                {
+                    window?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+        });
+    }
+
+    private void RunNewSpiritTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--studionewspirittest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("studionewspirittest.json");
+
+        Dispatcher.InvokeAsync(() =>
+        {
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            StudioWindow? window = null;
+            try
+            {
+                var workspaceRoot = StudioWorkspace.FindDefault(args)
+                                    ?? throw new InvalidOperationException("未找到工作区");
+                var testRoot = Path.Combine(workspaceRoot, "..",
+                    "newspirit-test-" + DateTime.Now.ToString("HHmmss"));
+                testRoot = Path.GetFullPath(testRoot);
+                Directory.CreateDirectory(Path.Combine(testRoot, "data"));
+                Directory.CreateDirectory(Path.Combine(testRoot, "ui"));
+                var dataTarget = Path.Combine(testRoot, "data", "compendium.json");
+                File.Copy(Path.Combine(workspaceRoot, "data", "compendium.json"), dataTarget, true);
+                foreach (var file in Directory.Exists(Path.Combine(workspaceRoot, "ui"))
+                             ? Directory.GetFiles(Path.Combine(workspaceRoot, "ui"))
+                             : [])
+                {
+                    File.Copy(file, Path.Combine(testRoot, "ui", Path.GetFileName(file)), true);
+                }
+
+                window = new StudioWindow();
+                window.LoadWorkspace(testRoot);
+                var before = window.DraftSpiritCountForTest;
+                var sourceIcon = Path.Combine(workspaceRoot, "data", "icons", "1.png");
+                var id = window.AddSpiritForTest(
+                    "测试精灵",
+                    999,
+                    ["光", "草"],
+                    new SpiritStats(120, 90, 80, 100, 95, 110),
+                    "新增精灵自检",
+                    sourceIcon);
+                var iconPath = Path.Combine(testRoot, "data", "icons", id + ".png");
+                var icon = File.Exists(iconPath) ? StudioImageLibrary.LoadBitmap(iconPath) : null;
+
+                var jsonHash = Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dataTarget)));
+                var originalHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    File.ReadAllBytes(Path.Combine(workspaceRoot, "data", "compendium.json"))));
+
+                var ok = before == 621
+                         && window.DraftSpiritCountForTest == before + 1
+                         && window.SelectedNameForTest == "测试精灵"
+                         && icon is { PixelWidth: 256, PixelHeight: 256 }
+                         && jsonHash == originalHash;
+                result["workspace"] = testRoot;
+                result["before"] = before;
+                result["after"] = window.DraftSpiritCountForTest;
+                result["newId"] = id;
+                result["selected"] = window.SelectedNameForTest;
+                result["icon"] = icon is null ? "missing" : $"{icon.PixelWidth}×{icon.PixelHeight}";
+                result["workspaceJsonUnchanged"] = jsonHash == originalHash;
+                result["ok"] = ok;
+                code = ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                result["error"] = ex.ToString();
+            }
+            finally
+            {
+                File.WriteAllText(outputPath, JsonSerializer.Serialize(result,
+                    new JsonSerializerOptions { WriteIndented = true }));
+                try
+                {
+                    window?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
+            }
+        });
+    }
+
+    private void RunThemeTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--studiotheme");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("studiotheme.json");
+
+        Dispatcher.InvokeAsync(() =>
+        {
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            StudioWindow? window = null;
+            try
+            {
+                var workspaceRoot = StudioWorkspace.FindDefault(args)
+                                    ?? throw new InvalidOperationException("未找到工作区");
+                var testRoot = Path.Combine(workspaceRoot, "..",
+                    "theme-test-" + DateTime.Now.ToString("HHmmss"));
+                testRoot = Path.GetFullPath(testRoot);
+                Directory.CreateDirectory(testRoot);
+
+                window = new StudioWindow();
+                window.LoadWorkspace(workspaceRoot);
+                var theme = ThemeConfig.Defaults();
+                theme.Colors["accent"] = "#FF0000";
+                theme.Radii["card"] = 20;
+                theme.Fonts["heroName"] = 40;
+                window.ApplyThemeForTest(theme);
+
+                var themePath = Path.Combine(testRoot, "theme.json");
+                var backup = window.SaveThemeForTest(themePath, theme);
+                var loaded = ThemeStore.Load(themePath);
+                var accentOk = CompendiumTheme.TryColor(loaded.Colors["accent"], out var accentColor)
+                               && accentColor == Colors.Red;
+                var ok = window.CardRadiusForTest == "20"
+                         && Math.Abs(window.HeroNameFontForTest - 40) < 0.01
+                         && loaded.Radii["card"] == 20
+                         && loaded.Fonts["heroName"] == 40
+                         && accentOk;
+
+                result["themePath"] = themePath;
+                result["backup"] = backup;
+                result["cardRadius"] = window.CardRadiusForTest;
+                result["heroFont"] = window.HeroNameFontForTest;
+                result["accent"] = loaded.Colors["accent"];
+                result["ok"] = ok;
+                window.ApplyThemeForTest(ThemeConfig.Defaults());
+                code = ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                result["error"] = ex.ToString();
+            }
+            finally
+            {
+                File.WriteAllText(outputPath, JsonSerializer.Serialize(result,
+                    new JsonSerializerOptions { WriteIndented = true }));
+                try
+                {
+                    window?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
+            }
+        });
+    }
+
+    private void RunThemeShot(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--studiothemeshot");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("theme.png");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            ThemeEditorWindow? window = null;
+            try
+            {
+                window = new ThemeEditorWindow(
+                    ThemeStore.Load(),
+                    _ => { },
+                    _ => "")
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                window.Show();
+                await Task.Delay(700);
+                window.RenderTo(outputPath);
+                Shutdown(0);
+            }
+            catch
+            {
                 Shutdown(1);
             }
             finally

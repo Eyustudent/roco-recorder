@@ -740,6 +740,52 @@ E4 交付“图片替换”：把 `data/icons` 从只读资源变成可浏览、
 
 ---
 
+## 17. E5 实施进展（2026-12-05）
+
+E5 交付“主题编辑”，并顺带补上“从零新增/导入精灵”。新增精灵属于数据录入的延伸，先于主题落地。
+
+### 17.1 新增/导入精灵
+
+- `NewSpiritWindow`：名称、编号、主/副属性（18 种 + 无）、六维、描述、可选图标；保存后生成 `spirit-{N}`，`speciesId` 指向自身，`order` 接在现有最大值之后。
+- `DraftPackage.AddSpirit(...)` 只改内存草稿；点“保存草稿副本/应用到发布”才落盘。
+- 图标：选择文件后居中裁方、缩放 256×256 PNG，写入 `data/icons/{spirit.Id}.png`，并回写 `assets.icon`；不覆盖已有文件。
+- 新增后自动选中并刷新左侧树/预览；可继续用“编辑精灵/添加形态/技能池”补进化、特性、学习表。
+- 自检 `--studionewspirittest`：复制工作区数据到临时目录，新增“测试精灵”，断言 621→622、id=`spirit-622`、图标 256×256、原工作区 JSON 哈希不变。
+
+### 17.2 主题 token
+
+- `ThemeConfig.Clone()`、`ThemeStore.Save(path, config)`：保存前备份旧文件，临时文件原子替换。
+- `CompendiumTheme.Apply` 现在真正写入：
+  - 颜色 26 个（`Theme.cardBackground`、`Theme.sectionTitle`……）；
+  - 圆角 3 个（`Theme.Radius.card/chip/hero`，`CornerRadius`）；
+  - 间距 2 个（`Theme.Space.sectionGap/cardGap`）；
+  - 内边距 `Theme.Thickness.cardPadding`；
+  - 字号 3 个（`Theme.Font.sectionTitle/heroName/body`）。
+- 数值夹紧：圆角 0–48、间距 0–48、字号 6–64；非法颜色不写入，预览保持上一次有效主题。
+- `CompendiumView` 中卡片圆角/内边距、区块标题字号、chip 圆角、hero 圆角、精灵名字号、描述字号改为 `DynamicResource`，与 token 联动。
+- `ThemeEditorWindow`：左 token 列表（26 色 + 3 圆角 + 2 间距 + 3 字号），右值编辑 + 色块 + 说明；颜色支持 `#RRGGBB` / `#AARRGGBB` / 颜色名；实时回调预览；支持恢复默认、导入、导出、保存到 `ui/theme.json`。
+- 保存后主程序需重启才读取新主题；Studio 预览立即生效。
+
+### 17.3 验证结果（Debug）
+
+- 构建：0 警告 0 错误。
+- `--studiotest`：466 物种/621 形态、编辑撤销、1100 canvas/980 flow、7 卡、`wroteFiles=false`。
+- `--studionewspirittest`：`before=621`、`after=622`、`newId=spirit-622`、`icon=256×256`、`workspaceJsonUnchanged=true`。
+- `--studiotheme`：`cardRadius=20`、`heroFont=40`、`accent=#FF0000`，保存后重新读取一致。
+- `--studioimagetest`：621/0/0，替换/恢复/批量全通过。
+- 截图：`artifacts/t12/studio-e5.png`（Studio E5 工具栏）、`artifacts/t12/studio-theme.png`（主题编辑器）。
+- 按用户要求，不跑 `--uitest/--rectest`。
+
+### 17.4 限制（留给 E6–E7）
+
+- 新增精灵只创建基础数据，不自动建立进化链/变体/学习表；需要后续手动补。
+- 图标文件名为 `spirit-{N}.png`，与官方 `icons/{n}.png` 命名不同；批量导入仍按名称匹配，新增精灵不会被官方批量包覆盖。
+- 主题编辑覆盖当前图鉴与外壳 token，但没有字体族、行高、阴影、边框粗细；布局坐标/顺序仍属 E6。
+- 主题保存直接写工作区 `ui/theme.json`（带备份），不进入草稿包，不参与 `Ctrl+Z`；用“恢复默认/重新导入”回退。
+- 没有主题对比度检查、token 搜索、只显示已修改项。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -750,3 +796,4 @@ E4 交付“图片替换”：把 `data/icons` 从只读资源变成可浏览、
 | v0.2.2 | 2026-12-05 | 记录 E2 Studio 骨架、只读预览、自检结果与限制 |
 | v0.2.3 | 2026-12-05 | 记录 E3 数据录入：草稿包、精灵/技能/学习表编辑、撤销、校验、备份应用 |
 | v0.2.4 | 2026-12-05 | 记录 E4 图片替换：图片库、裁剪、备份恢复、批量导入与失败清单 |
+| v0.2.5 | 2026-12-05 | 记录 E5 主题编辑与新增精灵：token 全量接入、主题编辑器、自检与限制 |

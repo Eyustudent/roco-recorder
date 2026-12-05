@@ -170,6 +170,48 @@ public sealed partial class DraftPackage
         return $"skill-{max + 1:0000}";
     }
 
+    public DraftSpirit AddSpirit(string name, int dexNo, IReadOnlyList<string> types, SpiritStats? stats,
+        string? description = null)
+    {
+        var id = NextSpiritId();
+        var maxOrder = Spirits.Where(spirit => spirit.IsSpecies).Select(spirit => spirit.Order).DefaultIfEmpty(0).Max();
+        var node = new JsonObject
+        {
+            ["id"] = id,
+            ["dexNo"] = dexNo,
+            ["name"] = name.Trim(),
+            ["nameEn"] = null,
+            ["baseName"] = name.Trim(),
+            ["formName"] = null,
+            ["speciesId"] = id,
+            ["order"] = maxOrder + 1,
+            ["types"] = new JsonArray(types.Where(type => !string.IsNullOrWhiteSpace(type))
+                .Select(type => (JsonNode?)JsonValue.Create(type.Trim())).ToArray()),
+            ["stats"] = new JsonObject
+            {
+                ["hp"] = stats?.Hp ?? 0,
+                ["atk"] = stats?.Atk ?? 0,
+                ["spa"] = stats?.Spa ?? 0,
+                ["def"] = stats?.Def ?? 0,
+                ["spd"] = stats?.Spd ?? 0,
+                ["spe"] = stats?.Spe ?? 0,
+            },
+            ["abilities"] = new JsonArray(),
+            ["evolution"] = new JsonObject { ["from"] = null, ["to"] = null },
+            ["evolutionChain"] = new JsonArray(),
+            ["variants"] = new JsonArray(),
+            ["height"] = null,
+            ["weight"] = null,
+            ["description"] = description?.Trim(),
+            ["assets"] = new JsonObject { ["icon"] = null, ["portrait"] = null },
+        };
+
+        _spiritNodes.Add(node);
+        var spirit = new DraftSpirit(this, node);
+        Spirits.Add(spirit);
+        return spirit;
+    }
+
     public DraftSpirit AddVariant(DraftSpirit parent, string? formName = null)
     {
         var species = FindSpecies(parent) ?? parent;

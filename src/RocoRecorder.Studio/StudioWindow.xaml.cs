@@ -17,6 +17,7 @@ public partial class StudioWindow : Window
     private readonly Stack<string> _undo = new();
     private StudioWorkspace? _workspace;
     private DraftPackage? _draft;
+    private ThemeConfig? _themeConfig;
     private string? _selectedId;
     private bool _suppressSizeEvent;
     private bool _dirty;
@@ -28,7 +29,7 @@ public partial class StudioWindow : Window
         CompendiumTheme.Apply(this, ThemeConfig.Defaults());
         PreviewSizeCombo.SelectedIndex = 0;
         Loaded += OnLoaded;
-        Log("Studio 启动（E3 数据录入）");
+        Log("Studio 启动（E5 主题编辑）");
     }
 
     public int TreeSpeciesCountForTest { get; private set; }
@@ -50,6 +51,40 @@ public partial class StudioWindow : Window
     public int UndoDepthForTest => _undo.Count;
 
     public int DraftSpiritCountForTest => _draft?.Spirits.Count ?? 0;
+
+    public string CardRadiusForTest => CompendiumPreview.CardRadiusForTest.ToString("0.##");
+
+    public double HeroNameFontForTest => CompendiumPreview.HeroNameFontForTest;
+
+    public void ApplyThemeForTest(ThemeConfig theme) => CompendiumPreview.ApplyThemeForTest(theme);
+
+    public string SaveThemeForTest(string path, ThemeConfig theme) => ThemeStore.Save(path, theme);
+
+    public string AddSpiritForTest(
+        string name,
+        int dexNo,
+        IReadOnlyList<string> types,
+        SpiritStats stats,
+        string? description,
+        string? iconPath)
+    {
+        if (_draft is null || _workspace is null)
+        {
+            throw new InvalidOperationException("工作区尚未加载");
+        }
+
+        var before = _draft.ToJson();
+        var spirit = _draft.AddSpirit(name, dexNo, types, stats, description);
+        if (!string.IsNullOrWhiteSpace(iconPath))
+        {
+            SaveSpiritIcon(_workspace.Root, spirit, iconPath);
+        }
+
+        PushUndo(before);
+        MarkDirty();
+        RefreshAll(spirit.Id, spirit.Id);
+        return spirit.Id;
+    }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -80,6 +115,7 @@ public partial class StudioWindow : Window
 
             _workspace = workspace;
             _draft = draft;
+            _themeConfig = workspace.Theme.Clone();
             _undo.Clear();
             _dirty = false;
             _selectedId = null;
@@ -266,6 +302,102 @@ public partial class StudioWindow : Window
         MarkDirty();
         RefreshAll(spirit.Id);
         Log($"编辑精灵：{spirit.Id} {spirit.Name}");
+    }
+
+    private void OnAddSpirit(object sender, RoutedEventArgs e)
+    {
+        if (_draft is null || _workspace is null)
+        {
+            return;
+        }
+
+        var dialog = new NewSpiritWindow { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var before = _draft.ToJson();
+        var spirit = _draft.AddSpirit(
+            dialog.SpiritName,
+            dialog.DexNo,
+            dialog.SelectedTypes,
+            dialog.Stats,
+            dialog.Description);
+
+        if (!string.IsNullOrWhiteSpace(dialog.IconPath))
+        {
+            try
+            {
+                SaveSpiritIcon(_workspace.Root, spirit, dialog.IconPath);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "精灵已创建，但图标处理失败：\n" + ex.Message,
+                    "新增精灵", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        PushUndo(before);
+        MarkDirty();
+        RefreshAll(spirit.Id, spirit.Id);
+        Log($"新增精灵：No.{spirit.DexNo:000} {spirit.Name}（{spirit.Id}）");
+        StatusText.Text = $"已新增 {spirit.Name}；保存草稿或应用到发布后生效";
+    }
+
+    private static void SaveSpiritIcon(string root, DraftSpirit spirit, string iconPath)
+    {
+        var iconDirectory = Path.Combine(root, "data", "icons");
+        Directory.CreateDirectory(iconDirectory);
+        var target = Path.Combine(iconDirectory, spirit.Id + ".png");
+        StudioImageLibrary.SavePng(
+            StudioImageLibrary.CenterCrop256(StudioImageLibrary.LoadBitmap(iconPath)),
+            target);
+        spirit.SetIcon($"icons/{spirit.Id}.png");
+        IconPathConverter.ClearCache();
+    }
+
+    private void OnOpenTheme(object sender, RoutedEventArgs e)
+    {
+        if (_workspace is null)
+        {
+            return;
+        }
+
+        _themeConfig ??= _workspace.Theme.Clone();
+        var original = _themeConfig;
+        var working = original.Clone();
+        var saved = false;
+
+        var dialog = new ThemeEditorWindow(
+            working,
+            theme => CompendiumPreview.ApplyThemeForTest(theme),
+            theme =>
+            {
+                var path = Path.Combine(_workspace.Root, "ui", "theme.json");
+                var backup = ThemeStore.Save(path, theme);
+                _themeConfig = theme;
+                saved = true;
+                CompendiumTheme.Apply(this, theme);
+                CompendiumPreview.ApplyThemeForTest(theme);
+                Log($"保存主题：{path}（备份：{backup}）");
+                return path;
+            })
+        {
+            Owner = this,
+        };
+
+        dialog.ShowDialog();
+        if (!saved)
+        {
+            CompendiumTheme.Apply(this, original);
+            CompendiumPreview.ApplyThemeForTest(original);
+            Log("取消主题编辑，已恢复原主题");
+        }
+        else
+        {
+            StatusText.Text = "主题已写入 ui/theme.json，重启主程序后生效";
+        }
     }
 
     private void OnAddVariant(object sender, RoutedEventArgs e)
