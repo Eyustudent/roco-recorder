@@ -30,11 +30,11 @@
                            Foreground="#8A8A8A" FontSize="11" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Content="替换图片…" Click="OnReplace" Width="92" Margin="0,0,6,0" />
-                <Button Content="恢复此图" Click="OnRestore" Width="80" Margin="0,0,6,0" />
-                <Button Content="批量导入…" Click="OnBatchImport" Width="92" Margin="0,0,6,0" />
-                <Button Content="恢复全部" Click="OnRestoreAll" Width="80" Margin="0,0,6,0" />
-                <Button Content="导出失败清单" Click="OnExportFailures" Width="96" Margin="0,0,20,0" />
+                <Button Content="替换图片…" Click="OnReplace" Width="82" FontSize="11.5" Margin="0,0,4,0" />
+                <Button Content="恢复此图" Click="OnRestore" Width="70" FontSize="11.5" Margin="0,0,4,0" />
+                <Button Content="批量导入…" Click="OnBatchImport" Width="82" FontSize="11.5" Margin="0,0,4,0" />
+                <Button Content="恢复全部" Click="OnRestoreAll" Width="70" FontSize="11.5" Margin="0,0,4,0" />
+                <Button Content="导出失败清单" Click="OnExportFailures" Width="94" FontSize="11.5" Margin="0,0,8,0" />
             </StackPanel>
         </Grid>
 
