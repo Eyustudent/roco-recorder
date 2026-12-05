@@ -1,5 +1,8 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace RocoRecorder.Compendium;
 
@@ -31,6 +34,119 @@ public sealed partial class CompendiumCanvas : Panel
     {
         get => (CompendiumLayout?)GetValue(LayoutProperty);
         set => SetValue(LayoutProperty, value);
+    }
+
+    /// <summary>把 layout 中 Kind != card 的自定义元素同步为可视子控件。</summary>
+    public void EnsureCustomChildren()
+    {
+        var layout = Layout;
+        if (layout is null)
+        {
+            return;
+        }
+
+        var custom = layout.Items.Where(item => item.Kind is not null and not "card").ToList();
+        var ids = custom.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var child in Children.OfType<FrameworkElement>()
+                     .Where(child => GetLayoutId(child).StartsWith("custom-", StringComparison.OrdinalIgnoreCase)
+                                     && !ids.Contains(GetLayoutId(child)))
+                     .ToList())
+        {
+            Children.Remove(child);
+        }
+
+        foreach (var item in custom)
+        {
+            if (FindChild(item.Id) is not null)
+            {
+                continue;
+            }
+
+            var child = BuildCustomElement(item);
+            SetLayoutId(child, item.Id);
+            child.Tag = "custom:" + item.Id;
+            child.Visibility = IsListPage ? Visibility.Collapsed : Visibility.Visible;
+            Children.Add(child);
+        }
+
+        foreach (var child in Children.OfType<FrameworkElement>()
+                     .Where(child => IsCustomId(GetLayoutId(child))))
+        {
+            child.Visibility = IsListPage ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private static FrameworkElement BuildCustomElement(LayoutItem item)
+    {
+        if (item.Kind == "image")
+        {
+            var image = new Image { Stretch = System.Windows.Media.Stretch.Uniform };
+            if (!string.IsNullOrWhiteSpace(item.ImagePath) && File.Exists(item.ImagePath))
+            {
+                image.Source = new BitmapImage(new Uri(item.ImagePath, UriKind.Absolute));
+            }
+
+            return image;
+        }
+
+        var text = new TextBlock
+        {
+            Text = item.Text,
+            FontSize = item.FontSize <= 0 ? 14 : item.FontSize,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Foreground = BrushOf(item.Foreground, Brushes.Black),
+        };
+
+        var border = new Border
+        {
+            Background = BrushOf(item.Background, Brushes.Transparent),
+            CornerRadius = new CornerRadius(item.Kind == "button" ? 8 : 2),
+            Child = text,
+            Padding = new Thickness(8),
+        };
+        return border;
+    }
+
+    private static Brush BrushOf(string? text, Brush fallback)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(text)
+                ? fallback
+                : (Brush)new BrushConverter().ConvertFromString(text)!;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
+    private static bool IsCustomId(string id) =>
+        id.StartsWith("custom-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>刷新数据绑定文本：{name}/{dex}/{total}。</summary>
+    public void UpdateCustomData(string name, string dex, double total)
+    {
+        var layout = Layout;
+        if (layout is null)
+        {
+            return;
+        }
+
+        foreach (var item in layout.Items.Where(item => item.Kind == "data"))
+        {
+            if (FindChild(item.Id) is not Border { Child: TextBlock text })
+            {
+                continue;
+            }
+
+            text.Text = item.DataBinding
+                .Replace("{name}", name, StringComparison.OrdinalIgnoreCase)
+                .Replace("{dex}", dex, StringComparison.OrdinalIgnoreCase)
+                .Replace("{total}", total.ToString("0"), StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>list / detail；列表页只排列表卡，详情页只排详情卡。</summary>
@@ -133,6 +249,7 @@ public sealed partial class CompendiumCanvas : Panel
 
             var height = child.DesiredSize.Height;
             child.Arrange(new Rect(0, y, finalSize.Width, height));
+            ApplyCardTransform(child, FindItem(layout.ItemsFor(Page), GetLayoutId(child)) ?? new LayoutItem());
             y += height + layout.Gap;
             ArrangedCardCount++;
         }
@@ -183,6 +300,7 @@ public sealed partial class CompendiumCanvas : Panel
 
             SetZIndex(child, IsSelected(item) ? 1000 : item.Z);
             child.Arrange(new Rect(item.X, item.Y, item.W, item.H));
+            ApplyCardTransform(child, item);
         }
     }
 
@@ -214,6 +332,12 @@ public sealed partial class CompendiumCanvas : Panel
         Children.OfType<FrameworkElement>()
             .FirstOrDefault(child => string.Equals(GetLayoutId(child), id, StringComparison.OrdinalIgnoreCase));
 
-    private static void OnLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
-        ((CompendiumCanvas)d).InvalidateMeasure();
+    private static void OnLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var canvas = (CompendiumCanvas)d;
+        canvas.EnsureCustomChildren();
+        canvas.InvalidateMeasure();
+        canvas.InvalidateArrange();
+        canvas.InvalidateVisual();
+    }
 }

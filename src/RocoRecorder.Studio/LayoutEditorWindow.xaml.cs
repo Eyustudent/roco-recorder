@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using RocoRecorder.Compendium;
@@ -69,7 +70,125 @@ public partial class LayoutEditorWindow : Window
         UpdateMode();
         UpdateBottom();
         ElementCombo.SelectedIndex = 0;
+        PreviewKeyDown += OnEditorKeyDown;
         Log("布局编辑器启动：" + _layoutPath);
+    }
+
+    public void RotateRadarForTest(double angle)
+    {
+        var placement = _layout.EnsureElement("hero", "radar");
+        placement.Rotation = angle;
+        Preview.LoadLayout(_layout);
+    }
+
+    public void AddCustomForTest(LayoutItem item)
+    {
+        _layout.Items.Add(item);
+        Preview.LoadLayout(_layout);
+    }
+
+    public int CustomCountForTest =>
+        _layout.Items.Count(item => item.Id.StartsWith("custom-", StringComparison.OrdinalIgnoreCase));
+
+    public int CustomVisualCountForTest => Preview.CustomVisualCountForTest;
+
+    public bool DeleteCustomForTest(string id)
+    {
+        var item = _layout.Find(id);
+        if (item is null)
+        {
+            return false;
+        }
+
+        _layout.Items.Remove(item);
+        Preview.LoadLayout(_layout);
+        return true;
+    }
+
+    public void ScaleRadarForTest(double scale)
+    {
+        var placement = _layout.EnsureElement("hero", "radar");
+        placement.Scale = scale;
+        Preview.LoadLayout(_layout);
+    }
+
+    private void OnNewElement(object sender, RoutedEventArgs e)
+    {
+        var dialog = new NewElementWindow { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is not { } item)
+        {
+            return;
+        }
+
+        PushUndo();
+        item.Id = "custom-" + Guid.NewGuid().ToString("N")[..8];
+        _layout.Items.Add(item);
+        Preview.LoadLayout(_layout);
+        RefreshCards();
+        SelectCard(item.Id);
+        UpdateBottom();
+        StatusText.Text = "已创建：" + item.Kind + " · " + item.Id;
+    }
+
+    private void DeleteCustomItem(string id)
+    {
+        var item = _layout.Find(id);
+        if (item is null)
+        {
+            return;
+        }
+
+        PushUndo();
+        _layout.Items.Remove(item);
+        Preview.LoadLayout(_layout);
+        RefreshCards();
+        SelectCard("hero");
+        UpdateBottom();
+        StatusText.Text = "已删除新建元素：" + id;
+    }
+
+    private void OnEditorKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.FocusedElement is TextBox)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Q:
+                Preview.SetTool(EditorTool.Select);
+                StatusText.Text = "选择模式：点击卡片/元素选中（Q）";
+                e.Handled = true;
+                break;
+            case Key.W:
+                Preview.SetTool(EditorTool.Move);
+                StatusText.Text = "移动模式：拖动卡片/元素（W）";
+                e.Handled = true;
+                break;
+            case Key.E:
+                Preview.SetTool(EditorTool.Rotate);
+                StatusText.Text = "旋转模式：左右拖动旋转（E）";
+                e.Handled = true;
+                break;
+            case Key.R:
+                Preview.SetTool(EditorTool.Scale);
+                StatusText.Text = "缩放模式：上下拖动缩放（R）";
+                e.Handled = true;
+                break;
+            case Key.Delete:
+                if (Preview.SelectedElementId is not null)
+                {
+                    Preview.DeleteSelectedElement();
+                    StatusText.Text = "已删除选中元素（可用“重置选中元素位置”恢复）";
+                }
+                else if (Preview.SelectedId is { } id && id.StartsWith("custom-", StringComparison.OrdinalIgnoreCase))
+                {
+                    DeleteCustomItem(id);
+                }
+                e.Handled = true;
+                break;
+        }
     }
 
     public string SelectedForTest => _selected ?? "";
@@ -149,6 +268,17 @@ public partial class LayoutEditorWindow : Window
     }
 
     public bool UndoForTest() => Undo();
+
+    public bool ApplyHeroInspectorForTest(double height, bool visible)
+    {
+        SelectCard("hero");
+        HBox.Text = height.ToString("0");
+        VisibleCheck.IsChecked = visible;
+        OnApplyInspector(this, new RoutedEventArgs());
+        return _layout.Find("hero", "detail")?.Visible == true;
+    }
+
+    public string HeroRectForTest() => RectForTest("hero");
 
     public string SaveForTest()
     {
@@ -386,7 +516,8 @@ public partial class LayoutEditorWindow : Window
         item.H = Math.Max(MinCardHeight(item.Id), Parse(HBox, item.H));
         item.Z = (int)Math.Clamp(Parse(ZBox, item.Z), 0, 100);
         item.Locked = LockCheck.IsChecked == true;
-        item.Visible = VisibleCheck.IsChecked != false && item.Id != "hero";
+        var visible = VisibleCheck.IsChecked != false;
+        item.Visible = item.Id == "hero" ? true : visible;
         Preview.LayoutCanvas.Refresh();
         RefreshCards();
         UpdateInspector();

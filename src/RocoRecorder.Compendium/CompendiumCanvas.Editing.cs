@@ -27,14 +27,54 @@ public sealed partial class CompendiumCanvas
     private double _originalY;
     private double _originalW;
     private double _originalH;
+    private double _originalRotation;
+    private double _originalScale = 1;
     private FrameworkElement? _elementTarget;
     private string? _elementCard;
     private string? _elementId;
     private double _elementOriginalX;
     private double _elementOriginalY;
+    private double _elementOriginalRotation;
+    private double _elementOriginalScale = 1;
     private AdornerLayer? _elementAdornerLayer;
     private ElementSelectionAdorner? _elementAdorner;
     private readonly List<GuideLine> _guides = [];
+
+    public EditorTool Tool { get; private set; } = EditorTool.Select;
+
+    public void SetTool(EditorTool tool)
+    {
+        Tool = tool;
+        Cursor = tool switch
+        {
+            EditorTool.Move => Cursors.SizeAll,
+            EditorTool.Rotate => Cursors.Hand,
+            EditorTool.Scale => Cursors.SizeNWSE,
+            _ => Cursors.Arrow,
+        };
+        InvalidateVisual();
+    }
+
+    public void DeleteSelectedElement()
+    {
+        if (Layout is null || SelectedElementCard is null || SelectedElementId is null)
+        {
+            return;
+        }
+
+        var placement = Layout.EnsureElement(SelectedElementCard, SelectedElementId);
+        placement.Hidden = true;
+        var target = FindElementTarget(SelectedElementCard, SelectedElementId);
+        if (target is not null)
+        {
+            target.Visibility = Visibility.Collapsed;
+        }
+
+        ClearElementAdorner();
+        SelectedElementId = null;
+        ElementSelectionChanged?.Invoke(this, EventArgs.Empty);
+        LayoutEdited?.Invoke(this, new LayoutEditEventArgs(SelectedElementCard, Layout, true));
+    }
 
     public bool IsEditing
     {
@@ -105,7 +145,12 @@ public sealed partial class CompendiumCanvas
         InvalidateVisual();
     }
 
-    public void Refresh() => InvalidateMeasure();
+    public void Refresh()
+    {
+        InvalidateMeasure();
+        InvalidateArrange();
+        InvalidateVisual();
+    }
 
     private static void OnEditingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -149,12 +194,26 @@ public sealed partial class CompendiumCanvas
         {
             var placement = Layout.EnsureElement(elementHit.Card, elementHit.Element);
             SelectElement(elementHit.Card, elementHit.Element);
-            _mode = DragMode.ElementMove;
+            if (Tool == EditorTool.Select)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            _mode = Tool switch
+            {
+                EditorTool.Move => DragMode.ElementMove,
+                EditorTool.Rotate => DragMode.ElementRotate,
+                EditorTool.Scale => DragMode.ElementScale,
+                _ => DragMode.None,
+            };
             _elementTarget = elementHit.Target;
             _elementCard = elementHit.Card;
             _elementId = elementHit.Element;
             _elementOriginalX = placement.X;
             _elementOriginalY = placement.Y;
+            _elementOriginalRotation = placement.Rotation;
+            _elementOriginalScale = placement.Scale <= 0 ? 1 : placement.Scale;
             _dragStart = point;
             LayoutEditStarted?.Invoke(this, new LayoutEditEventArgs(elementHit.Card, Layout, false));
             CaptureMouse();
@@ -177,11 +236,21 @@ public sealed partial class CompendiumCanvas
             return;
         }
 
-        _mode = handle;
-        if (_mode == DragMode.None)
+        if (Tool == EditorTool.Select && handle == DragMode.None)
         {
-            _mode = DragMode.Move;
+            e.Handled = true;
+            return;
         }
+
+        _mode = handle != DragMode.None
+            ? handle
+            : Tool switch
+            {
+                EditorTool.Move => DragMode.Move,
+                EditorTool.Rotate => DragMode.Rotate,
+                EditorTool.Scale => DragMode.Scale,
+                _ => DragMode.Move,
+            };
 
         _dragId = id;
         _dragStart = point;
@@ -189,6 +258,8 @@ public sealed partial class CompendiumCanvas
         _originalY = item.Y;
         _originalW = item.W;
         _originalH = item.H;
+        _originalRotation = item.Rotation;
+        _originalScale = item.Scale <= 0 ? 1 : item.Scale;
         LayoutEditStarted?.Invoke(this, new LayoutEditEventArgs(id, layout, false));
         CaptureMouse();
         e.Handled = true;
@@ -216,21 +287,33 @@ public sealed partial class CompendiumCanvas
         var dy = point.Y - _dragStart.Y;
         var snap = SnapEnabled && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
 
-        if (_mode == DragMode.ElementMove && Layout is not null &&
+        if (Layout is not null && _mode is DragMode.ElementMove or DragMode.ElementRotate or DragMode.ElementScale &&
             _elementCard is not null && _elementId is not null && _elementTarget is not null)
         {
-            var x = _elementOriginalX + dx;
-            var y = _elementOriginalY + dy;
-            if (snap)
+            var placement = Layout.EnsureElement(_elementCard, _elementId);
+            if (_mode == DragMode.ElementMove)
             {
-                x = Math.Round(x / 8) * 8;
-                y = Math.Round(y / 8) * 8;
+                var x = _elementOriginalX + dx;
+                var y = _elementOriginalY + dy;
+                if (snap)
+                {
+                    x = Math.Round(x / 8) * 8;
+                    y = Math.Round(y / 8) * 8;
+                }
+
+                placement.X = Math.Clamp(x, -800, 800);
+                placement.Y = Math.Clamp(y, -800, 800);
+            }
+            else if (_mode == DragMode.ElementRotate)
+            {
+                placement.Rotation = Math.Clamp(_elementOriginalRotation + dx * 0.5, -180, 180);
+            }
+            else
+            {
+                placement.Scale = Math.Clamp(_elementOriginalScale * (1 + dy / 200), 0.2, 3);
             }
 
-            var placement = Layout.EnsureElement(_elementCard, _elementId);
-            placement.X = Math.Clamp(x, -800, 800);
-            placement.Y = Math.Clamp(y, -800, 800);
-            ApplyElementOffset(_elementTarget, placement.X, placement.Y);
+            ApplyElementTransform(_elementTarget, placement);
             _elementAdornerLayer?.Update(_elementTarget);
             LayoutEdited?.Invoke(this, new LayoutEditEventArgs(_elementCard, Layout, false));
             e.Handled = true;
@@ -239,6 +322,24 @@ public sealed partial class CompendiumCanvas
 
         if (Layout is null || _dragId is null || Layout.Find(_dragId) is not { } dragItem)
         {
+            return;
+        }
+
+        if (_mode == DragMode.Rotate)
+        {
+            dragItem.Rotation = Math.Clamp(_originalRotation + dx * 0.5, -180, 180);
+            ApplyCardTransform(this, dragItem);
+            LayoutEdited?.Invoke(this, new LayoutEditEventArgs(_dragId, Layout, false));
+            e.Handled = true;
+            return;
+        }
+
+        if (_mode == DragMode.Scale)
+        {
+            dragItem.Scale = Math.Clamp(_originalScale * (1 + dy / 200), 0.2, 3);
+            ApplyCardTransform(this, dragItem);
+            LayoutEdited?.Invoke(this, new LayoutEditEventArgs(_dragId, Layout, false));
+            e.Handled = true;
             return;
         }
 
@@ -483,7 +584,7 @@ public sealed partial class CompendiumCanvas
         var target = FindElementTarget(card, element);
         if (target is not null)
         {
-            ApplyElementOffset(target, x, y);
+            ApplyElementTransform(target, placement);
             _elementAdornerLayer?.Update(target);
         }
 
@@ -500,10 +601,14 @@ public sealed partial class CompendiumCanvas
 
         placement.X = 0;
         placement.Y = 0;
+        placement.Rotation = 0;
+        placement.Scale = 1;
+        placement.Hidden = false;
         var target = FindElementTarget(card, element);
         if (target is not null)
         {
-            ApplyElementOffset(target, 0, 0);
+            target.Visibility = Visibility.Visible;
+            ApplyElementTransform(target, placement);
             _elementAdornerLayer?.Update(target);
         }
 
@@ -684,15 +789,38 @@ public sealed partial class CompendiumCanvas
         _elementAdornerLayer = null;
     }
 
-    internal static void ApplyElementOffset(FrameworkElement element, double x, double y)
+    internal static void ApplyElementTransform(FrameworkElement element, LayoutElement placement)
     {
-        if (Math.Abs(x) < 0.01 && Math.Abs(y) < 0.01)
+        if (Math.Abs(placement.X) < 0.01 && Math.Abs(placement.Y) < 0.01 &&
+            Math.Abs(placement.Rotation) < 0.01 && Math.Abs(placement.Scale - 1) < 0.01)
         {
             element.ClearValue(UIElement.RenderTransformProperty);
+            element.ClearValue(UIElement.RenderTransformOriginProperty);
             return;
         }
 
-        element.RenderTransform = new TranslateTransform(x, y);
+        var group = new TransformGroup();
+        group.Children.Add(new ScaleTransform(placement.Scale, placement.Scale));
+        group.Children.Add(new RotateTransform(placement.Rotation));
+        group.Children.Add(new TranslateTransform(placement.X, placement.Y));
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        element.RenderTransform = group;
+    }
+
+    internal static void ApplyCardTransform(FrameworkElement element, LayoutItem item)
+    {
+        if (Math.Abs(item.Rotation) < 0.01 && Math.Abs(item.Scale - 1) < 0.01)
+        {
+            element.ClearValue(UIElement.RenderTransformProperty);
+            element.ClearValue(UIElement.RenderTransformOriginProperty);
+            return;
+        }
+
+        var group = new TransformGroup();
+        group.Children.Add(new ScaleTransform(item.Scale, item.Scale));
+        group.Children.Add(new RotateTransform(item.Rotation));
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        element.RenderTransform = group;
     }
 
     private static double MinCardWidth(string id) => id switch
@@ -721,7 +849,11 @@ public sealed partial class CompendiumCanvas
         SW,
         W,
         Move,
+        Rotate,
+        Scale,
         ElementMove,
+        ElementRotate,
+        ElementScale,
     }
 
     private readonly record struct ElementHit(FrameworkElement Target, string Card, string Element);
@@ -761,6 +893,14 @@ internal sealed class ElementSelectionAdorner : Adorner
         pen.Freeze();
         return pen;
     }
+}
+
+public enum EditorTool
+{
+    Select,
+    Move,
+    Rotate,
+    Scale,
 }
 
 public sealed class LayoutEditEventArgs(string id, CompendiumLayout layout, bool finished) : EventArgs{

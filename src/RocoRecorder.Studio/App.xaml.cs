@@ -68,6 +68,12 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--newelementshot"))
+        {
+            RunNewElementShot(e.Args);
+            return;
+        }
+
         if (e.Args.Contains("--colorpickertest"))
         {
             RunColorPickerTest(e.Args);
@@ -824,9 +830,30 @@ public partial class App : Application
                 window.UndoForTest();
                 var undone = window.RectForTest("hero");
 
+                var heroVisibleAfterApply = window.ApplyHeroInspectorForTest(420, false);
+                var heroAfterApply = window.HeroRectForTest();
+
                 window.MoveElementForTest("hero", "radar", 40, 20);
                 var elementOffset = window.ElementOffsetForTest("hero", "radar");
                 var radarTransform = window.RadarTransformForTest;
+                window.RotateRadarForTest(30);
+                var radarRotated = window.RadarTransformForTest;
+                window.ScaleRadarForTest(1.3);
+                var radarScaled = window.RadarTransformForTest;
+                window.AddCustomForTest(new LayoutItem
+                {
+                    Id = "custom-selftest",
+                    Kind = "text",
+                    Text = "自检元素",
+                    X = 60,
+                    Y = 60,
+                    W = 180,
+                    H = 48,
+                    Z = 20,
+                });
+                var customVisuals = window.CustomVisualCountForTest;
+                var customDeleted = window.DeleteCustomForTest("custom-selftest");
+                var customVisualsAfter = window.CustomVisualCountForTest;
                 var selectedElement = window.SelectedElementForTest;
                 var elementTargets = new[] { "radar", "prev", "next", "name", "description" }
                     .All(element => window.HasElementTargetForTest("hero", element));
@@ -851,13 +878,20 @@ public partial class App : Application
                 var ok = moved == "400,8,480,700,z1"
                          && clamped == "0,8,320,700,z1"
                          && undone == "400,8,480,700,z1"
+                         && heroVisibleAfterApply
+                         && heroAfterApply == "400,8,480,700,z1"
                          && flowMode == "flow"
                          && flowRadar == "none"
                          && canvasMode == "canvas"
                          && savedHero is { X: 400, Y: 8, W: 480, H: 700 }
                          && elementOffset == "40,20"
                          && savedElement is { X: 40, Y: 20 }
-                         && radarTransform == "40,20"
+                         && radarTransform == "40,20;0;1"
+                         && radarRotated == "40,20;30;1"
+                         && radarScaled == "40,20;30;1.3"
+                         && customVisuals == 1
+                         && customDeleted
+                         && customVisualsAfter == 0
                          && selectedElement == "hero/radar"
                          && elementTargets
                          && window.UndoDepthForTest >= 1
@@ -869,6 +903,8 @@ public partial class App : Application
                 result["moved"] = moved;
                 result["clamped"] = clamped;
                 result["undone"] = undone;
+                result["heroVisibleAfterApply"] = heroVisibleAfterApply;
+                result["heroAfterApply"] = heroAfterApply;
                 result["flowMode"] = flowMode;
                 result["flowRadar"] = flowRadar;
                 result["canvasMode"] = canvasMode;
@@ -879,6 +915,11 @@ public partial class App : Application
                 result["savedElement"] = savedElement is null ? "" : $"{savedElement.X:0},{savedElement.Y:0}";
                 result["selectedElement"] = selectedElement;
                 result["radarTransform"] = radarTransform;
+                result["radarRotated"] = radarRotated;
+                result["radarScaled"] = radarScaled;
+                result["customVisuals"] = customVisuals;
+                result["customDeleted"] = customDeleted;
+                result["customVisualsAfter"] = customVisualsAfter;
                 result["elementTargets"] = elementTargets;
                 result["undoDepth"] = window.UndoDepthForTest;
                 result["listPage"] = listPage;
@@ -907,6 +948,38 @@ public partial class App : Application
                 }
 
                 Shutdown(code);
+            }
+        });
+    }
+
+    private void RunNewElementShot(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--newelementshot");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("newelement.png");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            try
+            {
+                var window = new NewElementWindow
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                window.Show();
+                await Task.Delay(400);
+                window.RenderTo(outputPath);
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(outputPath + ".error.txt", ex.ToString());
+                Shutdown(1);
             }
         });
     }
@@ -983,9 +1056,10 @@ public partial class App : Application
                 var detail = args.Contains("detail:1");
                 window.SetPageForTest(detail ? "detail" : "list");
                 window.SelectForTest(detail ? "hero" : "list");
-                if (detail && args.Contains("element:1"))
+                if (args.Contains("resize:1"))
                 {
-                    window.SelectElementForTest("hero", "radar");
+                    window.SelectForTest("hero");
+                    window.ApplyRectForTest("hero", 96, 260, 500, 420);
                 }
 
                 if (args.Contains("theme:radar"))

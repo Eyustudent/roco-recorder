@@ -1062,6 +1062,59 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 
 ---
 
+## 24. 消失修复、快捷键与新建元素（2026-12-05）
+
+### 24.1 卡片应用尺寸后消失
+
+- 根因：`OnApplyInspector` 里的 `item.Visible = VisibleCheck.IsChecked != false && item.Id != "hero";`
+  把详情头部强制设为不可见；拖动/缩放后点“应用数值”即触发。
+- 修复：hero 始终可见；`CompendiumCanvas.Refresh()` 与 `OnLayoutChanged` 同时
+  `InvalidateMeasure/Arrange/Visual`，选中框不再停留在旧尺寸。
+- 自检：`heroVisibleAfterApply=true`、`heroAfterApply="400,8,480,700,z1"`。
+
+### 24.2 快捷键
+
+| 键 | 模式 | 说明 |
+|---|---|---|
+| Q | 选择 | 点击卡片/卡内元素，只选中不拖动 |
+| W | 移动 | 拖动选中项；卡内元素走 `elements` 偏移，卡片走 `x/y` |
+| E | 旋转 | 左右拖动，0.5°/px，范围 ±180° |
+| R | 缩放 | 上下拖动，0.2–3.0 倍 |
+| Del | 删除 | 卡内元素写入 `hidden=true`（可用重置恢复）；新建元素直接移除 |
+
+- 旋转/缩放同时写 `Rotation`/`Scale`（`layout@1` 的 `items[]` 与 `elements[]` 同名属性），
+  卡片和卡内元素都支持；渲染用 `TransformGroup`（Scale→Rotate→Translate），原点居中。
+- 980 流式布局忽略变换，避免窄屏内容溢出。
+
+### 24.3 新建画布元素
+
+- 入口：布局编辑器工具栏“新建元素…”。
+- 类型：文本标签、矩形/色块、按钮（静态）、图片、数据绑定文本。
+- 数据绑定：`{name}` 名称、`{dex}` 编号、`{total}` 总种族值，切换精灵时刷新。
+- 新建项写入 `layout@1.items[]`，`kind` 为 `text/rect/button/image/data`，带
+  `text/background/foreground/fontSize/imagePath/dataBinding/rotation/scale`；
+  画布按 `kind` 动态生成子控件，复用卡片的选中/拖动/缩放/旋转/Del。
+- 图片路径保存为绝对路径（v1 限制）。
+
+### 24.4 验证结果（Debug）
+
+- 构建 0 警告 0 错误。
+- `--studiolayouttest`：`heroVisibleAfterApply=true`、`radarRotated="40,20;30;1"`、
+  `radarScaled="40,20;30;1.3"`、`customVisuals=1`、`customDeleted=true`、
+  `customVisualsAfter=0`、`ok=true`。
+- `--newelementshot` 生成 `artifacts/t12/studio-newelement.png`；`--studiolayoutshot detail:1`
+  生成 `artifacts/t12/studio-layout-element.png`。
+- 按用户要求不跑录制回归。
+
+### 24.5 已知限制
+
+- 旋转/缩放的选中框仍按未旋转矩形绘制，斜置时手柄位置会偏移。
+- 新建元素默认放在详情页 (40,40)，暂不能指定插入到某张卡片内部。
+- 图片为绝对路径，换机器需重新选图；数据绑定只支持三个占位符。
+- 内置卡内元素删除后是 `hidden`，不是物理删除；重置会恢复。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -1078,3 +1131,4 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 | v0.2.8 | 2026-12-05 | 记录拖动遮挡修复（选中卡片置顶）、卡片直接移动/缩放、简易取色器与自检 |
 | v0.2.9 | 2026-12-05 | 记录卡内子元素自由拖动：`elements` 偏移、直接点选/拖动/重置、选中虚线框、980 忽略偏移与自检 |
 | v0.2.10 | 2026-12-05 | 修复雷达无法命中/拖动；新增六轴数值独立颜色 token 与编辑器色块 |
+| v0.2.11 | 2026-12-05 | 修复应用卡片尺寸后 hero 消失；新增 Q/W/E/R、Del、旋转/缩放、新建文本/色块/按钮/图片/数据绑定元素 |

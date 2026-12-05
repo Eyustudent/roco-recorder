@@ -70,6 +70,7 @@
                 <Button Content="撤销" Style="{StaticResource ToolButton}" Click="OnUndo" />
                 <Button Content="重置选中" Style="{StaticResource ToolButton}" Click="OnResetSelected" />
                 <Button Content="重置全部" Style="{StaticResource ToolButton}" Click="OnResetAll" />
+                <Button Content="新建元素…" Style="{StaticResource ToolButton}" Click="OnNewElement" />
                 <Button Content="保存布局" Style="{StaticResource ToolButton}" Click="OnSave"
                         Background="#2D3B2D" BorderBrush="#4E6B4E" />
             </StackPanel>

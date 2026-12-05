@@ -223,9 +223,11 @@ public sealed class CompendiumLayout
     {
         foreach (var item in items)
         {
-            item.W = Math.Clamp(item.W, detailPage ? 240 : 280, canvas.Width);
-            item.H = Math.Clamp(item.H, detailPage ? 24 : 300, 4000);
-            if (detailPage && string.Equals(item.Id, "hero", StringComparison.OrdinalIgnoreCase) &&
+            item.Kind = string.IsNullOrWhiteSpace(item.Kind) ? "card" : item.Kind.Trim().ToLowerInvariant();
+            var isCard = item.Kind == "card";
+            item.W = Math.Clamp(item.W, isCard ? (detailPage ? 240 : 280) : 16, canvas.Width);
+            item.H = Math.Clamp(item.H, isCard ? (detailPage ? 24 : 300) : 16, 4000);
+            if (detailPage && isCard && string.Equals(item.Id, "hero", StringComparison.OrdinalIgnoreCase) &&
                 item.H < 700)
             {
                 // 整宽详情头部需要容纳大立绘、雷达、总种族值。
@@ -235,6 +237,8 @@ public sealed class CompendiumLayout
             item.X = Math.Clamp(item.X, 0, Math.Max(0, canvas.Width - 80));
             item.Y = Math.Clamp(item.Y, 0, 4000);
             item.Z = Math.Clamp(item.Z, 0, 100);
+            item.Rotation = Math.Clamp(item.Rotation, -180, 180);
+            item.Scale = Math.Clamp(item.Scale <= 0 ? 1 : item.Scale, 0.2, 3);
         }
 
         var bottom = 400d;
@@ -261,6 +265,9 @@ public sealed class LayoutItem
 {
     public string Id { get; set; } = "";
 
+    /// <summary>card（内置卡片）或 text/rect/button/image/data（自主创建）。</summary>
+    public string Kind { get; set; } = "card";
+
     public double X { get; set; }
 
     public double Y { get; set; }
@@ -274,6 +281,22 @@ public sealed class LayoutItem
     public bool Visible { get; set; } = true;
 
     public bool Locked { get; set; }
+
+    public double Rotation { get; set; }
+
+    public double Scale { get; set; } = 1;
+
+    public string Text { get; set; } = "";
+
+    public string Background { get; set; } = "#00000000";
+
+    public string Foreground { get; set; } = "#1D1D1B";
+
+    public double FontSize { get; set; } = 14;
+
+    public string ImagePath { get; set; } = "";
+
+    public string DataBinding { get; set; } = "";
 }
 
 /// <summary>layout@1 的卡内子元素偏移；用于把雷达、按钮、文字在卡片内自由挪动。</summary>
@@ -286,6 +309,12 @@ public sealed class LayoutElement
     public double X { get; set; }
 
     public double Y { get; set; }
+
+    public bool Hidden { get; set; }
+
+    public double Rotation { get; set; }
+
+    public double Scale { get; set; } = 1;
 }
 
 public static class LayoutStore

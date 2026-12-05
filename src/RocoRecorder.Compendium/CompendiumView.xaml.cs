@@ -82,6 +82,7 @@ public partial class CompendiumView : UserControl
     public void LoadLayout(CompendiumLayout layout)
     {
         CanvasHost.Layout = layout;
+        CanvasHost.EnsureCustomChildren();
         ApplyElementOffsets();
     }
 
@@ -91,27 +92,60 @@ public partial class CompendiumView : UserControl
         var layout = CurrentLayout;
         foreach (var (card, element, target) in EnumerateElementTargets())
         {
-            if (CanvasHost.IsFlowMode)
+            var placement = layout.FindElement(card, element);
+            if (placement?.Hidden == true)
             {
-                // 流式布局（窄窗口）使用默认排版，不应用自由偏移。
-                CompendiumCanvas.ApplyElementOffset(target, 0, 0);
+                target.Visibility = Visibility.Collapsed;
                 continue;
             }
 
-            var placement = layout.FindElement(card, element);
-            CompendiumCanvas.ApplyElementOffset(target, placement?.X ?? 0, placement?.Y ?? 0);
+            target.Visibility = Visibility.Visible;
+            if (CanvasHost.IsFlowMode)
+            {
+                // 流式布局（窄窗口）使用默认排版，不应用自由偏移。
+                CompendiumCanvas.ApplyElementTransform(target, new LayoutElement());
+                continue;
+            }
+
+            CompendiumCanvas.ApplyElementTransform(target, placement ?? new LayoutElement());
         }
     }
+
+    public void SetToolForTest(EditorTool tool) => CanvasHost.SetTool(tool);
+
+    public void SetTool(EditorTool tool) => CanvasHost.SetTool(tool);
+
+    public string? SelectedElementId => CanvasHost.SelectedElementId;
+
+    public string? SelectedId => CanvasHost.SelectedId;
+
+    public int CustomVisualCountForTest =>
+        CanvasHost.Children.OfType<FrameworkElement>()
+            .Count(child => CompendiumCanvas.GetLayoutId(child).StartsWith("custom-", StringComparison.OrdinalIgnoreCase));
+
+    public void DeleteSelectedElement() => CanvasHost.DeleteSelectedElement();
 
     public string? SelectedElementNameForTest =>
         CanvasHost.SelectedElementCard is null
             ? null
             : $"{CanvasHost.SelectedElementCard}/{CanvasHost.SelectedElementId}";
 
-    public string RadarTransformForTest =>
-        Radar.RenderTransform is TranslateTransform transform
-            ? $"{transform.X:0},{transform.Y:0}"
-            : "none";
+    public string RadarTransformForTest
+    {
+        get
+        {
+            var transform = Radar.RenderTransform as TransformGroup;
+            var translate = transform?.Children.OfType<TranslateTransform>().FirstOrDefault();
+            if (translate is null)
+            {
+                return "none";
+            }
+
+            var rotate = transform!.Children.OfType<RotateTransform>().FirstOrDefault();
+            var scale = transform.Children.OfType<ScaleTransform>().FirstOrDefault();
+            return $"{translate.X:0},{translate.Y:0};{rotate?.Angle ?? 0:0};{scale?.ScaleX ?? 1:0.##}";
+        }
+    }
 
     public bool HasElementTargetForTest(string card, string element) =>
         CanvasHost.HasElementTargetForTest(card, element);
@@ -498,6 +532,10 @@ public partial class CompendiumView : UserControl
     {
         Radar.SetStats(stats);
         StatTotalText.Text = stats?.Total.ToString() ?? "—";
+        if (_currentSpirit is not null)
+        {
+            CanvasHost.UpdateCustomData(_currentSpirit.Name, _currentSpirit.DexNo.ToString(), stats?.Total ?? 0);
+        }
     }
 
     private void BuildAbilities(IReadOnlyList<Ability>? abilities)
