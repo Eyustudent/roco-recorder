@@ -880,15 +880,15 @@ public partial class App : Application
                     window.PushUndoForTest();
                 }
                 var undoCap = window.UndoDepthForTest;
-                var ok = moved == "400,8,480,700,z1"
-                         && clamped == "0,8,320,700,z1"
-                         && undone == "400,8,480,700,z1"
+                var ok = moved == "400,8,480,640,z1"
+                         && clamped == "0,8,320,240,z1"
+                         && undone == "400,8,480,640,z1"
                          && heroVisibleAfterApply
-                         && heroAfterApply == "400,8,480,700,z1"
+                         && heroAfterApply == "400,8,480,420,z1"
                          && flowMode == "flow"
                          && flowRadar == "none"
                          && canvasMode == "canvas"
-                         && savedHero is { X: 400, Y: 8, W: 480, H: 700 }
+                         && savedHero is { X: 400, Y: 8, W: 480, H: 420 }
                          && elementOffset == "40,20"
                          && savedElement is { X: 40, Y: 20 }
                          && radarTransform == "40,20;0;1"

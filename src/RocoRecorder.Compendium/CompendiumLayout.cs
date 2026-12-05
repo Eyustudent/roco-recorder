@@ -227,13 +227,6 @@ public sealed class CompendiumLayout
             var isCard = item.Kind == "card";
             item.W = Math.Clamp(item.W, isCard ? (detailPage ? 240 : 280) : 16, canvas.Width);
             item.H = Math.Clamp(item.H, isCard ? (detailPage ? 24 : 300) : 16, 4000);
-            if (detailPage && isCard && string.Equals(item.Id, "hero", StringComparison.OrdinalIgnoreCase) &&
-                item.H < 700)
-            {
-                // 整宽详情头部需要容纳大立绘、雷达、总种族值。
-                item.H = 700;
-            }
-
             item.X = Math.Clamp(item.X, 0, Math.Max(0, canvas.Width - 80));
             item.Y = Math.Clamp(item.Y, 0, 4000);
             item.Z = Math.Clamp(item.Z, 0, 100);
