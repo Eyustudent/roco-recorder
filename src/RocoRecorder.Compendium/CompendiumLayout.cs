@@ -14,36 +14,58 @@ public sealed class CompendiumLayout
 
     public LayoutCanvas Canvas { get; set; } = new();
 
+    /// <summary>列表页画布：只承载物种列表卡片。</summary>
+    public LayoutCanvas ListCanvas { get; set; } = new() { Width = 846, Height = 688 };
+
     public double FlowBreakpoint { get; set; } = 840;
 
     public double Gap { get; set; } = 12;
 
     public double FlowListWidth { get; set; } = 356;
 
-    public List<string> FlowOrder { get; set; } = ["list", "hero", "abilities", "evolution", "variants", "skills", "source"];
+    public string StartPage { get; set; } = "list";
+
+    public List<string> FlowOrder { get; set; } =
+        ["hero", "abilities", "evolution", "variants", "skills", "source"];
+
+    public List<string> ListFlowOrder { get; set; } = ["list"];
 
     public List<LayoutItem> Items { get; set; } = [];
 
-    public LayoutItem? Find(string id) =>
-        Items.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+    public List<LayoutItem> ListItems { get; set; } = [];
+
+    public IReadOnlyList<LayoutItem> ItemsFor(string page) =>
+        string.Equals(page, "list", StringComparison.OrdinalIgnoreCase) ? ListItems : Items;
+
+    public LayoutCanvas CanvasFor(string page) =>
+        string.Equals(page, "list", StringComparison.OrdinalIgnoreCase) ? ListCanvas : Canvas;
+
+    public LayoutItem? Find(string id, string? page = null) =>
+        (page is null ? Items.Concat(ListItems) : ItemsFor(page))
+        .FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
 
     public static CompendiumLayout CreateDefault()
     {
         var layout = new CompendiumLayout
         {
-            Canvas = new LayoutCanvas { Width = 846, Height = 688 },
+            Canvas = new LayoutCanvas { Width = 846, Height = 1668 },
+            ListCanvas = new LayoutCanvas { Width = 846, Height = 688 },
             FlowBreakpoint = 840,
             Gap = 12,
             FlowListWidth = 356,
+            StartPage = "list",
             Items =
             [
-                new LayoutItem { Id = "list", X = 0, Y = 0, W = 356, H = 660, Z = 0, Locked = true },
-                new LayoutItem { Id = "hero", X = 372, Y = 0, W = 474, H = 660, Z = 1 },
-                new LayoutItem { Id = "abilities", X = 372, Y = 672, W = 474, H = 140, Z = 2 },
-                new LayoutItem { Id = "evolution", X = 372, Y = 824, W = 474, H = 160, Z = 3 },
-                new LayoutItem { Id = "variants", X = 372, Y = 996, W = 474, H = 136, Z = 4 },
-                new LayoutItem { Id = "skills", X = 372, Y = 1144, W = 474, H = 430, Z = 5 },
-                new LayoutItem { Id = "source", X = 372, Y = 1586, W = 474, H = 28, Z = 6 },
+                new LayoutItem { Id = "hero", X = 0, Y = 0, W = 846, H = 700, Z = 1 },
+                new LayoutItem { Id = "abilities", X = 0, Y = 712, W = 846, H = 140, Z = 2 },
+                new LayoutItem { Id = "evolution", X = 0, Y = 864, W = 846, H = 160, Z = 3 },
+                new LayoutItem { Id = "variants", X = 0, Y = 1036, W = 846, H = 136, Z = 4 },
+                new LayoutItem { Id = "skills", X = 0, Y = 1184, W = 846, H = 430, Z = 5 },
+                new LayoutItem { Id = "source", X = 0, Y = 1626, W = 846, H = 28, Z = 6 },
+            ],
+            ListItems =
+            [
+                new LayoutItem { Id = "list", X = 0, Y = 0, W = 846, H = 688, Z = 0, Locked = true },
             ],
         };
         return layout;
@@ -54,6 +76,7 @@ public sealed class CompendiumLayout
     {
         var fallback = CreateDefault();
         Canvas ??= fallback.Canvas;
+        ListCanvas ??= fallback.ListCanvas;
         if (Canvas.Width < 640)
         {
             Canvas.Width = fallback.Canvas.Width;
@@ -62,6 +85,16 @@ public sealed class CompendiumLayout
         if (Canvas.Height < 400)
         {
             Canvas.Height = fallback.Canvas.Height;
+        }
+
+        if (ListCanvas.Width < 640)
+        {
+            ListCanvas.Width = fallback.ListCanvas.Width;
+        }
+
+        if (ListCanvas.Height < 400)
+        {
+            ListCanvas.Height = fallback.ListCanvas.Height;
         }
 
         if (FlowBreakpoint < 720 || FlowBreakpoint > 1100)
@@ -80,25 +113,100 @@ public sealed class CompendiumLayout
         }
 
         Items ??= [];
+
+        // E6 及以前的单页布局：把左侧 list 拆成独立列表页，详情卡片改成整宽。
+        if (ListItems is null || ListItems.Count == 0)
+        {
+            var legacyList = Items.FirstOrDefault(item => string.Equals(item.Id, "list", StringComparison.OrdinalIgnoreCase));
+            var legacyDetail = Items.Any(item => string.Equals(item.Id, "hero", StringComparison.OrdinalIgnoreCase)
+                                                 && Math.Abs(item.X - 372) < 1);
+            if (legacyList is not null && legacyDetail)
+            {
+                ListItems =
+                [
+                    new LayoutItem
+                    {
+                        Id = "list", X = 0, Y = 0, W = Canvas.Width, H = Canvas.Height,
+                        Z = 0, Locked = true,
+                    },
+                ];
+                Items.Remove(legacyList);
+                foreach (var item in Items)
+                {
+                    if (Math.Abs(item.X - 372) < 1)
+                    {
+                        item.X = 0;
+                    }
+
+                    if (Math.Abs(item.W - 474) < 1)
+                    {
+                        item.W = Canvas.Width;
+                    }
+                }
+            }
+            else
+            {
+                ListItems = fallback.ListItems;
+            }
+        }
+
         foreach (var item in fallback.Items)
         {
-            if (Find(item.Id) is null)
+            if (Items.All(candidate => !string.Equals(candidate.Id, item.Id, StringComparison.OrdinalIgnoreCase)))
             {
                 Items.Add(item);
             }
         }
 
-        foreach (var item in Items)
+        foreach (var item in fallback.ListItems)
         {
-            item.W = Math.Clamp(item.W, 240, Canvas.Width);
-            item.H = Math.Clamp(item.H, 24, 4000);
-            item.X = Math.Clamp(item.X, 0, Math.Max(0, Canvas.Width - 80));
+            if (ListItems.All(candidate => !string.Equals(candidate.Id, item.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                ListItems.Add(item);
+            }
+        }
+
+        NormalizePage(Items, Canvas, detailPage: true);
+        NormalizePage(ListItems, ListCanvas, detailPage: false);
+
+        FlowOrder ??= fallback.FlowOrder;
+        ListFlowOrder ??= fallback.ListFlowOrder;
+        if (StartPage is not ("list" or "detail"))
+        {
+            StartPage = fallback.StartPage;
+        }
+
+        return this;
+    }
+
+    private static void NormalizePage(List<LayoutItem> items, LayoutCanvas canvas, bool detailPage)
+    {
+        foreach (var item in items)
+        {
+            item.W = Math.Clamp(item.W, detailPage ? 240 : 280, canvas.Width);
+            item.H = Math.Clamp(item.H, detailPage ? 24 : 300, 4000);
+            if (detailPage && string.Equals(item.Id, "hero", StringComparison.OrdinalIgnoreCase) &&
+                item.H < 700)
+            {
+                // 整宽详情头部需要容纳大立绘、雷达、总种族值。
+                item.H = 700;
+            }
+
+            item.X = Math.Clamp(item.X, 0, Math.Max(0, canvas.Width - 80));
             item.Y = Math.Clamp(item.Y, 0, 4000);
             item.Z = Math.Clamp(item.Z, 0, 100);
         }
 
-        FlowOrder ??= fallback.FlowOrder;
-        return this;
+        var bottom = 400d;
+        foreach (var item in items)
+        {
+            bottom = Math.Max(bottom, item.Y + item.H);
+        }
+
+        if (canvas.Height < bottom)
+        {
+            canvas.Height = bottom;
+        }
     }
 }
 

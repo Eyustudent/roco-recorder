@@ -21,10 +21,23 @@ public sealed partial class CompendiumCanvas : Panel
         typeof(CompendiumCanvas),
         new FrameworkPropertyMetadata(string.Empty, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
 
+    public static readonly DependencyProperty PageProperty = DependencyProperty.Register(
+        nameof(Page),
+        typeof(string),
+        typeof(CompendiumCanvas),
+        new FrameworkPropertyMetadata("list", FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutChanged));
+
     public CompendiumLayout? Layout
     {
         get => (CompendiumLayout?)GetValue(LayoutProperty);
         set => SetValue(LayoutProperty, value);
+    }
+
+    /// <summary>list / detail；列表页只排列表卡，详情页只排详情卡。</summary>
+    public string Page
+    {
+        get => (string)GetValue(PageProperty);
+        set => SetValue(PageProperty, value);
     }
 
     public bool IsFlowMode { get; private set; }
@@ -44,8 +57,9 @@ public sealed partial class CompendiumCanvas : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         var layout = (Layout ?? CompendiumLayout.CreateDefault()).Normalize();
+        var canvas = layout.CanvasFor(Page);
         var width = double.IsInfinity(availableSize.Width) || availableSize.Width <= 0
-            ? layout.Canvas.Width
+            ? canvas.Width
             : availableSize.Width;
 
         IsFlowMode = width < layout.FlowBreakpoint;
@@ -69,49 +83,56 @@ public sealed partial class CompendiumCanvas : Panel
 
     private Size MeasureFlow(CompendiumLayout layout, double width, double availableHeight)
     {
-        var list = FindChild("list");
-        ArrangedListWidth = Math.Min(layout.FlowListWidth, Math.Max(280, width * 0.46));
-        ArrangedDetailWidth = Math.Max(300, width - ArrangedListWidth - layout.Gap);
-
-        var listMeasureHeight = double.IsInfinity(availableHeight) || availableHeight <= 0 ? 600 : availableHeight;
-        list?.Measure(new Size(ArrangedListWidth, listMeasureHeight));
+        if (IsListPage)
+        {
+            var listCard = FindChild("list");
+            var height = double.IsInfinity(availableHeight) || availableHeight <= 0 ? 600 : availableHeight;
+            listCard?.Measure(new Size(width, height));
+            ArrangedListWidth = width;
+            ArrangedDetailWidth = 0;
+            ArrangedCardCount = listCard is null ? 0 : 1;
+            return new Size(width, Math.Max(height, listCard?.DesiredSize.Height ?? 0));
+        }
 
         var total = 0d;
-        ArrangedCardCount = list is null ? 0 : 1;
+        ArrangedListWidth = 0;
+        ArrangedDetailWidth = width;
+        ArrangedCardCount = 0;
         foreach (var child in OrderedChildren(layout))
         {
-            if (ReferenceEquals(child, list) || child.Visibility == Visibility.Collapsed)
+            if (child.Visibility == Visibility.Collapsed)
             {
                 continue;
             }
 
-            child.Measure(new Size(ArrangedDetailWidth, double.PositiveInfinity));
+            child.Measure(new Size(width, double.PositiveInfinity));
             total += child.DesiredSize.Height + layout.Gap;
             ArrangedCardCount++;
         }
 
-        return new Size(width, Math.Max(total, list?.DesiredSize.Height ?? 0));
+        return new Size(width, Math.Max(total, 0));
     }
 
     private void ArrangeFlow(CompendiumLayout layout, Size finalSize)
     {
-        var list = FindChild("list");
-        var detailX = ArrangedListWidth + layout.Gap;
-        var totalHeight = finalSize.Height;
-
-        list?.Arrange(new Rect(0, 0, ArrangedListWidth, Math.Max(totalHeight, list.DesiredSize.Height)));
+        if (IsListPage)
+        {
+            var listCard = FindChild("list");
+            listCard?.Arrange(new Rect(0, 0, finalSize.Width, Math.Max(finalSize.Height, listCard.DesiredSize.Height)));
+            return;
+        }
 
         var y = 0d;
-        ArrangedCardCount = list is null ? 0 : 1;
+        ArrangedCardCount = 0;
         foreach (var child in OrderedChildren(layout))
         {
-            if (ReferenceEquals(child, list) || child.Visibility == Visibility.Collapsed)
+            if (child.Visibility == Visibility.Collapsed)
             {
                 continue;
             }
 
             var height = child.DesiredSize.Height;
-            child.Arrange(new Rect(detailX, y, ArrangedDetailWidth, height));
+            child.Arrange(new Rect(0, y, finalSize.Width, height));
             y += height + layout.Gap;
             ArrangedCardCount++;
         }
@@ -119,18 +140,18 @@ public sealed partial class CompendiumCanvas : Panel
 
     private Size MeasureCanvas(CompendiumLayout layout, double width)
     {
-        var canvasWidth = Math.Min(width, layout.Canvas.Width);
+        var canvas = layout.CanvasFor(Page);
+        var items = layout.ItemsFor(Page);
+        var canvasWidth = Math.Min(width, canvas.Width);
         var bottom = 0d;
         ArrangedCardCount = 0;
 
         foreach (var child in Children.OfType<FrameworkElement>())
         {
-            var item = layout.Find(GetLayoutId(child));
+            var item = FindItem(items, GetLayoutId(child));
             if (item is null)
             {
-                child.Visibility = Visibility.Visible;
-                child.Measure(new Size(canvasWidth, double.PositiveInfinity));
-                bottom = Math.Max(bottom, child.DesiredSize.Height);
+                child.Visibility = Visibility.Collapsed;
                 continue;
             }
 
@@ -146,14 +167,15 @@ public sealed partial class CompendiumCanvas : Panel
             ArrangedCardCount++;
         }
 
-        return new Size(canvasWidth, bottom);
+        return new Size(canvasWidth, Math.Max(bottom, canvas.Height));
     }
 
     private void ArrangeCanvas(CompendiumLayout layout, Size finalSize)
     {
+        var items = layout.ItemsFor(Page);
         foreach (var child in Children.OfType<FrameworkElement>())
         {
-            var item = layout.Find(GetLayoutId(child));
+            var item = FindItem(items, GetLayoutId(child));
             if (item is null || !item.Visible)
             {
                 continue;
@@ -163,13 +185,19 @@ public sealed partial class CompendiumCanvas : Panel
         }
     }
 
+    private bool IsListPage => string.Equals(Page, "list", StringComparison.OrdinalIgnoreCase);
+
+    private static LayoutItem? FindItem(IEnumerable<LayoutItem> items, string id) =>
+        items.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+
     private IEnumerable<FrameworkElement> OrderedChildren(CompendiumLayout layout)
     {
         var children = Children.OfType<FrameworkElement>().ToList();
         var order = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < layout.FlowOrder.Count; i++)
+        var flow = IsListPage ? layout.ListFlowOrder : layout.FlowOrder;
+        for (var i = 0; i < flow.Count; i++)
         {
-            order[layout.FlowOrder[i]] = i;
+            order[flow[i]] = i;
         }
 
         return children

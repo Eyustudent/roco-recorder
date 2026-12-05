@@ -1048,7 +1048,11 @@ public partial class App : Application
                 var species = main.CompendiumSpeciesCountForTest;
                 var realized = main.CompendiumRealizedRowsForTest;
                 var loadMs = main.CompendiumLoadMillisecondsForTest;
-                var defaultTitle = main.CompendiumDetailTitleForTest;
+                var initialPage = main.CompendiumPageModeForTest;
+                var fireCount = main.CompendiumFilterCountForTest("", "火");
+                var keywordCount = main.CompendiumFilterCountForTest("迪莫", "全部属性");
+                main.CompendiumFilterCountForTest("", "全部属性");
+                var defaultTitle = main.CompendiumSelectForTest("spirit-1");
                 var defaultSkills = main.CompendiumSkillCountForTest;
                 var defaultFirstSkill = main.CompendiumFirstSkillForTest;
                 var defaultVariants = main.CompendiumVariantCountForTest;
@@ -1067,6 +1071,9 @@ public partial class App : Application
                          && realized > 0
                          && realized < species / 2
                          && loadMs < 1500
+                         && initialPage == "list"
+                         && fireCount > 0 && fireCount < species
+                         && keywordCount == 1
                          && defaultTitle == "迪莫"
                          && defaultSkills > 0
                          && defaultVariants >= 5
@@ -1080,6 +1087,9 @@ public partial class App : Application
                 result["species"] = species;
                 result["realizedRows"] = realized;
                 result["loadMs"] = loadMs;
+                result["initialPage"] = initialPage;
+                result["fireFilterCount"] = fireCount;
+                result["keywordFilterCount"] = keywordCount;
                 result["defaultTitle"] = defaultTitle;
                 result["defaultSkills"] = defaultSkills;
                 result["defaultFirstSkill"] = defaultFirstSkill;
@@ -1166,6 +1176,8 @@ public partial class App : Application
                 await Task.Delay(800);
                 main.SelectCompendiumForTest();
                 await Task.Delay(500);
+                main.CompendiumSelectForTest("spirit-1");
+                await Task.Delay(300);
                 main.UpdateLayout();
 
                 var mode1100 = main.CompendiumLayoutModeForTest;
@@ -1193,9 +1205,7 @@ public partial class App : Application
                          && accentDefault.Equals("#6FAF5F", StringComparison.OrdinalIgnoreCase)
                          && accentOverride.Equals("#FF0000", StringComparison.OrdinalIgnoreCase)
                          && mode980 == "flow"
-                         && cards980 >= 6
-                         && listWidth980 >= 280
-                         && listWidth980 <= 460;
+                         && cards980 >= 6;
 
                 result["mode1100"] = mode1100;
                 result["cards1100"] = cards1100;
@@ -1295,10 +1305,14 @@ public partial class App : Application
                     window.SelectCompendiumForTest();
                     await Task.Delay(400);
 
+                    if (args.Contains("detail:1") || args.Contains("skills:1"))
+                    {
+                        window.CompendiumSelectForTest("spirit-1");
+                        await Task.Delay(400);
+                    }
+
                     if (args.Contains("skills:1"))
                     {
-                        window.CompendiumShowSpiritForTest("spirit-1");
-                        await Task.Delay(300);
                         window.CompendiumScrollToSkillsForTest();
                         await Task.Delay(500);
                     }

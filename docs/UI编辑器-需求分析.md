@@ -828,6 +828,45 @@ E6 交付“区块级自由画布”的可视化编辑：左侧列出七张卡�
 - 撤销只覆盖当前编辑器会话，关闭窗口后不保留。
 - 保存直接写 `ui/layout.json`，不进入数据草稿包，不参与“应用到发布”的备份流程（有自身备份）。
 
+## 19. 两页导航与筛选（2026-12-05）
+
+图鉴从“左列表 + 右详情”改为主窗口内的两级页面：初始只显示物种列表，点击某一宠物后才进入整宽详情；返回按钮回到列表。布局编辑器同步支持“列表页 / 详情页”两套画布。
+
+### 19.1 页面结构
+
+- 列表页：整宽 `846×688` 卡片 `list`，含搜索（名称/编号）、属性筛选（全部 + 18 属性）、计数、提示文字和虚拟化 `ListBox`。
+- 详情页：六张整宽卡片 `hero`（846×700）、`abilities`、`evolution`、`variants`、`skills`、`source`，右上返回按钮；默认进入列表页。
+- `layout@1` 扩展：`listCanvas`、`listItems`、`startPage`、`listFlowOrder`；详情卡默认 `X=0`、`W=846`，画布高度 1668。
+- 兼容旧单页布局：`Normalize` 检测 `hero.X=372` 的旧结构，迁移为独立列表页并把详情卡拉通到整宽。
+
+### 19.2 导航与筛选
+
+- 列表选中 → `ShowPage("detail")` → `ShowDetail`；详情“← 返回图鉴” → `ShowPage("list")`，保留筛选条件。
+- `SelectSpirit`/进化跳转/形态切换都先确保在详情页。
+- 搜索即时过滤（`Contains`，不区分大小写），属性下拉按 `Types.Contains` 精确匹配；无结果显示“没有匹配的精灵”。
+- 筛选只在列表页生效，不影响详情当前选中。
+
+### 19.3 布局编辑器两页
+
+- 顶部新增“页面”下拉；切换后左侧卡片树、画布、检查器、底部计数一起刷新。
+- 列表页只有 `list` 一张卡，可拖拽/缩放；详情页六张卡；两页共用 `layout@1`，但坐标独立。
+- `--studiolayouttest` 增加 `listPage/listRect/detailPage` 断言；`--studiolayoutshot` 支持 `detail:1`。
+
+### 19.4 验证结果（Debug）
+
+- 构建：0 警告 0 错误。
+- `--compendiumtest`：466 物种、10 行虚拟化、初始页 `list`、火属性筛选 52、关键字“迪莫”筛选 1；选中后详情标题迪莫、53 技能/5 形态、圣光 53/5、进化火神。
+- `--studiolayouttest`：`moved=400,8,480,700`、越界 `0,8,320,700`、撤销一致、`listPage=list`、`listRect=0,0,846,688,z0`、`detailPage=detail`、`undoDepth=1`。
+- `--themetest/--layouttest`：1100 详情 6 卡、980 flow 6 卡。
+- 截图：`artifacts/t12/two-page-list.png`、`two-page-detail.png`、`studio-layout-list.png`、`studio-layout-detail.png`。
+
+### 19.5 已知限制
+
+- 列表页与详情页共用同一套主题 token；列表页暂不支持独立主题。
+- 筛选只有名称/编号与单属性，不支持多属性、技能、特性组合筛选（留给 E7）。
+- 列表行仍是全宽单列，未做网格卡片或多列。
+- 详情页 `hero` 最小高度强制 700（整宽内容），避免总种族值被裁切；旧布局文件会被自动抬高。
+
 ---
 
 ### 变更记录

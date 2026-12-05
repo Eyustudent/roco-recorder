@@ -247,6 +247,8 @@ public partial class ShellWindow : Window
 
     public int CompendiumSpeciesCountForTest => Compendium.SpeciesCountForTest;
 
+    public string CompendiumPageModeForTest => Compendium.PageModeForTest;
+
     public int CompendiumRealizedRowsForTest => Compendium.RealizedRowCountForTest;
 
     public string CompendiumDetailTitleForTest => Compendium.DetailTitleForTest;
@@ -260,6 +262,9 @@ public partial class ShellWindow : Window
     public long CompendiumLoadMillisecondsForTest => Compendium.LoadMillisecondsForTest;
 
     public string CompendiumSelectForTest(string id) => Compendium.SelectSpiritForTest(id);
+
+    public int CompendiumFilterCountForTest(string keyword, string type) =>
+        Compendium.FilterCountForTest(keyword, type);
 
     public string CompendiumShowSpiritForTest(string id) => Compendium.ShowSpiritForTest(id);
 

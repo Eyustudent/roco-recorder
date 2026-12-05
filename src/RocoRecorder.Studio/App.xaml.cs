@@ -792,6 +792,7 @@ public partial class App : Application
                 };
                 window.Show();
                 await Task.Delay(700);
+                window.SetPageForTest("detail");
 
                 window.SelectForTest("hero");
                 window.ApplyRectForTest("hero", 400, 8, 480, 640);
@@ -809,13 +810,23 @@ public partial class App : Application
                 var savedPath = window.SaveForTest();
                 var saved = File.Exists(savedPath) ? LayoutStore.Load(savedPath) : null;
                 var savedHero = saved?.Find("hero");
-                var ok = moved == "400,8,480,640,z1"
-                         && clamped == "0,8,320,240,z1"
-                         && undone == "400,8,480,640,z1"
+                window.SetPageForTest("list");
+                window.RefreshForTest();
+                var listPage = window.PageForTest;
+                var listRect = window.RectForTest("list");
+                window.SetPageForTest("detail");
+                window.RefreshForTest();
+                var detailPage = window.PageForTest;
+                var ok = moved == "400,8,480,700,z1"
+                         && clamped == "0,8,320,700,z1"
+                         && undone == "400,8,480,700,z1"
                          && flowMode == "flow"
                          && canvasMode == "canvas"
-                         && savedHero is { X: 400, Y: 8, W: 480, H: 640 }
-                         && window.UndoDepthForTest >= 1;
+                         && savedHero is { X: 400, Y: 8, W: 480, H: 700 }
+                         && window.UndoDepthForTest >= 1
+                         && listPage == "list"
+                         && listRect.StartsWith("0,0", StringComparison.Ordinal)
+                         && detailPage == "detail";
 
                 result["layoutPath"] = savedPath;
                 result["moved"] = moved;
@@ -827,6 +838,9 @@ public partial class App : Application
                     ? ""
                     : $"{savedHero.X:0},{savedHero.Y:0},{savedHero.W:0},{savedHero.H:0}";
                 result["undoDepth"] = window.UndoDepthForTest;
+                result["listPage"] = listPage;
+                result["listRect"] = listRect;
+                result["detailPage"] = detailPage;
                 result["cardListWidth"] = window.CardListWidthForTest;
                 result["firstItemWidth"] = window.FirstItemWidthForTest;
                 result["ok"] = ok;
@@ -879,7 +893,9 @@ public partial class App : Application
                 };
                 window.Show();
                 await Task.Delay(700);
-                window.SelectForTest("hero");
+                var detail = args.Contains("detail:1");
+                window.SetPageForTest(detail ? "detail" : "list");
+                window.SelectForTest(detail ? "hero" : "list");
                 window.RenderTo(outputPath);
                 Shutdown(0);
             }

@@ -46,7 +46,13 @@
                 <TextBlock Text="布局编辑" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <TextBlock Text="layout@1 · 区块级自由画布" Foreground="#8FD18F" FontSize="11"
                            Margin="10,0,18,0" VerticalAlignment="Center" />
-                <ComboBox x:Name="ModeCombo" Width="150" SelectedIndex="0"
+                <TextBlock Text="页面" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                <ComboBox x:Name="PageCombo" Width="96" SelectedIndex="0"
+                          SelectionChanged="OnPageChanged">
+                    <ComboBoxItem Content="列表页" />
+                    <ComboBoxItem Content="详情页" />
+                </ComboBox>
+                <ComboBox x:Name="ModeCombo" Width="138" SelectedIndex="0" Margin="8,0,0,0"
                           SelectionChanged="OnModeChanged">
                     <ComboBoxItem Content="1100 自由画布" />
                     <ComboBoxItem Content="980 流式兜底" />

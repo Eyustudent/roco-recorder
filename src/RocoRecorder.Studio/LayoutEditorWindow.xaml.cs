@@ -32,6 +32,7 @@ public partial class LayoutEditorWindow : Window
     private readonly Stack<string> _undo = [];
     private CompendiumLayout _layout;
     private string? _selected;
+    private string _page = "list";
     private bool _suppress;
 
     public LayoutEditorWindow(StudioWorkspace workspace, string? layoutPath = null)
@@ -44,8 +45,10 @@ public partial class LayoutEditorWindow : Window
             : CompendiumLayout.CreateDefault();
 
         Preview.LoadSnapshot(workspace.Snapshot);
+        Preview.SelectSpiritForTest("spirit-1");
         Preview.LoadLayout(_layout);
         Preview.SetLayoutEditing(true);
+        Preview.ShowPage("list");
         Preview.LayoutSelectionChanged += (_, _) => SyncSelectionFromCanvas();
         Preview.LayoutEditStarted += (_, _) => PushUndo();
         Preview.LayoutEdited += (_, _) =>
@@ -56,7 +59,7 @@ public partial class LayoutEditorWindow : Window
         };
 
         RefreshCards();
-        SelectCard("hero");
+        SelectCard("list");
         UpdateMode();
         UpdateBottom();
         Log("布局编辑器启动：" + _layoutPath);
@@ -75,7 +78,7 @@ public partial class LayoutEditorWindow : Window
 
     public string RectForTest(string id)
     {
-        var item = _layout.Find(id);
+        var item = _layout.Find(id, _page);
         return item is null ? "" : $"{item.X:0},{item.Y:0},{item.W:0},{item.H:0},z{item.Z}";
     }
 
@@ -83,7 +86,7 @@ public partial class LayoutEditorWindow : Window
 
     public void ApplyRectForTest(string id, double x, double y, double w, double h)
     {
-        var item = _layout.Find(id);
+        var item = _layout.Find(id, _page);
         if (item is null)
         {
             return;
@@ -114,6 +117,47 @@ public partial class LayoutEditorWindow : Window
     {
         ModeCombo.SelectedIndex = flow ? 1 : 0;
         UpdateMode();
+    }
+
+    public string PageForTest => _page;
+
+    public void SetPageForTest(string page)
+    {
+        PageCombo.SelectedIndex = string.Equals(page, "detail", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        SwitchPage(page);
+    }
+
+    private void OnPageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppress)
+        {
+            return;
+        }
+
+        SwitchPage(PageCombo.SelectedIndex == 1 ? "detail" : "list");
+    }
+
+    private void SwitchPage(string page)
+    {
+        if (Preview is null || CardList is null)
+        {
+            return;
+        }
+
+        _page = string.Equals(page, "detail", StringComparison.OrdinalIgnoreCase) ? "detail" : "list";
+        Preview.ShowPage(_page);
+        _selected = _layout.ItemsFor(_page).FirstOrDefault()?.Id;
+        RefreshCards();
+        if (_selected is not null)
+        {
+            SelectCard(_selected);
+        }
+        else
+        {
+            UpdateInspector();
+        }
+
+        UpdateBottom();
     }
 
     public void RefreshForTest()
@@ -180,7 +224,7 @@ public partial class LayoutEditorWindow : Window
     {
         _suppress = true;
         var selected = _selected;
-        CardList.ItemsSource = _layout.Items.Select(item => new LayoutCardRow(
+        CardList.ItemsSource = _layout.ItemsFor(_page).Select(item => new LayoutCardRow(
             item.Id,
             Labels.TryGetValue(item.Id, out var label) ? label : item.Id,
             $"{item.W:0}×{item.H:0} · Z{item.Z}" +
@@ -193,7 +237,7 @@ public partial class LayoutEditorWindow : Window
 
     private void UpdateInspector()
     {
-        var item = _selected is null ? null : _layout.Find(_selected);
+        var item = _selected is null ? null : _layout.Find(_selected, _page);
         if (item is null)
         {
             SelectedTitle.Text = "未选中";
@@ -213,7 +257,7 @@ public partial class LayoutEditorWindow : Window
         Preview.UpdateLayout();
         var slot = Preview.GetLayoutSlot(item.Id);
         ActualSizeText.Text = slot.IsEmpty ? "未渲染" : $"{slot.Width:0} × {slot.Height:0}";
-        var overlap = _layout.Items.FirstOrDefault(other =>
+        var overlap = _layout.ItemsFor(_page).FirstOrDefault(other =>
             !string.Equals(other.Id, item.Id, StringComparison.OrdinalIgnoreCase) && other.Visible &&
             new Rect(item.X, item.Y, item.W, item.H)
                 .IntersectsWith(new Rect(other.X, other.Y, other.W, other.H)));
@@ -227,14 +271,16 @@ public partial class LayoutEditorWindow : Window
 
     private void UpdateBottom(string? message = null)
     {
+        var canvas = _layout.CanvasFor(_page);
+        var pageName = _page == "list" ? "列表页" : "详情页";
         BottomText.Text = message ??
-            $"画布 {_layout.Canvas.Width:0}×{_layout.Canvas.Height:0} · 7 张卡片 · 坐标写入 {_layoutPath}";
-        CardCountText.Text = $"{_layout.Items.Count} 张 · 撤销 {_undo.Count}";
+            $"{pageName} {canvas.Width:0}×{canvas.Height:0} · {_layout.ItemsFor(_page).Count} 张卡片 · 坐标写入 {_layoutPath}";
+        CardCountText.Text = $"{_layout.ItemsFor(_page).Count} 张 · 撤销 {_undo.Count}";
     }
 
     private void OnApplyInspector(object sender, RoutedEventArgs e)
     {
-        if (_selected is null || _layout.Find(_selected) is not { } item)
+        if (_selected is null || _layout.Find(_selected, _page) is not { } item)
         {
             return;
         }
@@ -259,13 +305,15 @@ public partial class LayoutEditorWindow : Window
 
     private void ChangeZ(bool front)
     {
-        if (_selected is null || _layout.Find(_selected) is not { } item)
+        if (_selected is null || _layout.Find(_selected, _page) is not { } item)
         {
             return;
         }
 
         PushUndo();
-        item.Z = front ? _layout.Items.Max(other => other.Z) + 1 : Math.Max(0, _layout.Items.Min(other => other.Z) - 1);
+        item.Z = front
+            ? _layout.ItemsFor(_page).Max(other => other.Z) + 1
+            : Math.Max(0, _layout.ItemsFor(_page).Min(other => other.Z) - 1);
         Preview.LayoutCanvas.Refresh();
         RefreshCards();
         UpdateInspector();
@@ -293,7 +341,7 @@ public partial class LayoutEditorWindow : Window
 
     private void OnResetSelected(object sender, RoutedEventArgs e)
     {
-        if (_selected is null || _layout.Find(_selected) is not { } item)
+        if (_selected is null || _layout.Find(_selected, _page) is not { } item)
         {
             return;
         }
@@ -331,7 +379,7 @@ public partial class LayoutEditorWindow : Window
         PushUndo();
         _layout = CompendiumLayout.CreateDefault();
         Preview.LoadLayout(_layout);
-        SelectCard("hero");
+        SelectCard(_page == "list" ? "list" : "hero");
         RefreshCards();
         UpdateInspector();
         UpdateBottom("已重置全部");

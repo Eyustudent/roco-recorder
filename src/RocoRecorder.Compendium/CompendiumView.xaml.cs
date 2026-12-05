@@ -10,6 +10,9 @@ namespace RocoRecorder.Compendium;
 public partial class CompendiumView : UserControl
 {
     private readonly List<SpiritRow> _rows = [];
+    private readonly List<SpiritRow> _filteredRows = [];
+    private string _page = "list";
+    private bool _suppressFilterEvent;
 
     private CompendiumSnapshot _snapshot = new(null, "未加载", null);
     private CompendiumCatalog? _catalog;
@@ -56,7 +59,12 @@ public partial class CompendiumView : UserControl
         var child = CanvasHost.Children.OfType<FrameworkElement>()
             .FirstOrDefault(element => string.Equals(CompendiumCanvas.GetLayoutId(element), id,
                 StringComparison.OrdinalIgnoreCase));
-        return child is null ? Rect.Empty : System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(child);
+        if (child is null || child.Visibility != Visibility.Visible)
+        {
+            return Rect.Empty;
+        }
+
+        return System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(child);
     }
 
     public void LoadLayout(CompendiumLayout layout) => CanvasHost.Layout = layout;
@@ -107,6 +115,14 @@ public partial class CompendiumView : UserControl
     public int VariantCountForTest => VariantsPanel.Children.Count;
 
     public void ScrollToSkillsForTest() => SkillsList.BringIntoView();
+
+    public int FilterCountForTest(string keyword, string type)
+    {
+        SearchBox.Text = keyword;
+        TypeFilter.SelectedItem = type;
+        ApplyFilter();
+        return _filteredRows.Count;
+    }
 
     /// <summary>供 --compendiumtest 按 id 选中并返回当前详情标题。</summary>
     public string SelectSpiritForTest(string id)
@@ -195,18 +211,114 @@ public partial class CompendiumView : UserControl
         CanvasHost.Visibility = Visibility.Visible;
         EmptyHint.Visibility = Visibility.Collapsed;
 
-        if (_rows.Count > 0)
+        BuildTypeFilter();
+        ApplyFilter();
+        ShowPage("list");
+    }
+
+    private void BuildTypeFilter()
+    {
+        _suppressFilterEvent = true;
+        TypeFilter.Items.Clear();
+        TypeFilter.Items.Add("全部属性");
+        var types = _rows
+            .SelectMany(row => row.Spirit.Types ?? [])
+            .Where(type => !string.IsNullOrWhiteSpace(type))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(type => type, StringComparer.Ordinal)
+            .ToList();
+        foreach (var type in types)
         {
-            SpiritList.SelectedIndex = 0;
-            SpiritList.ScrollIntoView(_rows[0]);
+            TypeFilter.Items.Add(type);
+        }
+
+        TypeFilter.SelectedIndex = 0;
+        _suppressFilterEvent = false;
+    }
+
+    private void ApplyFilter()
+    {
+        if (_rows.Count == 0)
+        {
+            return;
+        }
+
+        var keyword = SearchBox.Text.Trim();
+        var type = TypeFilter.SelectedItem as string;
+        var filterType = string.IsNullOrWhiteSpace(type) || type == "全部属性" ? null : type;
+
+        _filteredRows.Clear();
+        foreach (var row in _rows)
+        {
+            if (filterType is not null &&
+                !(row.Spirit.Types ?? []).Contains(filterType, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            if (keyword.Length > 0 &&
+                !row.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) &&
+                !row.Spirit.Id.Contains(keyword, StringComparison.OrdinalIgnoreCase) &&
+                !row.Subtitle.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            _filteredRows.Add(row);
+        }
+
+        SpiritList.ItemsSource = _filteredRows;
+        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CountText.Text = filterType is null && keyword.Length == 0
+            ? $"{_snapshot.SpeciesCount} 个物种 · {_snapshot.SpiritCount} 条形态 · {_snapshot.SkillCount} 技能"
+            : $"筛选 {_filteredRows.Count} / {_rows.Count} 个物种 · 点击进入详情";
+
+        if (_filteredRows.Count == 0)
+        {
+            EmptyHint.Visibility = Visibility.Visible;
+            EmptyStatusText.Text = "没有符合条件的宠物，试试清空搜索或切换属性。";
+        }
+        else
+        {
+            EmptyHint.Visibility = Visibility.Collapsed;
         }
     }
+
+    private void OnFilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressFilterEvent || _rows.Count == 0)
+        {
+            return;
+        }
+
+        ApplyFilter();
+    }
+
+    public void ShowPage(string page)
+    {
+        _page = string.Equals(page, "detail", StringComparison.OrdinalIgnoreCase) ? "detail" : "list";
+        CanvasHost.Page = _page;
+        BackBtn.Visibility = _page == "detail" ? Visibility.Visible : Visibility.Collapsed;
+        if (_page == "list")
+        {
+            PageScroll.ScrollToTop();
+        }
+    }
+
+    public string PageModeForTest => _page;
+
+    private void OnBackClick(object sender, RoutedEventArgs e) => ShowPage("list");
 
     private void OnSpiritSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_catalog is null || e.AddedItems.Count == 0 || e.AddedItems[0] is not SpiritRow row)
         {
             return;
+        }
+
+        if (_page == "list")
+        {
+            ShowPage("detail");
         }
 
         ShowDetail(row.Spirit);
@@ -491,6 +603,7 @@ public partial class CompendiumView : UserControl
 
     private void SelectSpirit(Spirit spirit)
     {
+        ShowPage("detail");
         var row = _rows.FirstOrDefault(candidate => string.Equals(candidate.Spirit.Id, spirit.Id, StringComparison.OrdinalIgnoreCase))
                   ?? _rows.FirstOrDefault(candidate => candidate.Spirit.DexNo == spirit.DexNo);
         if (row is null)
