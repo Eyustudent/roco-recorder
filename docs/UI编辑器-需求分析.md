@@ -646,6 +646,35 @@ E1 的应用侧前置已完成首版，Studio 本体尚未开始（E2）。
 
 ---
 
+## 14. E2 实施进展（2026-12-05）
+
+E2 交付“独立 Studio 骨架 + 只读预览”，已能打开工作区、显示 466 物种树、以真实 `CompendiumView` 预览 1100/980 两档布局。
+
+### 14.1 已实现
+
+- 新项目 `src/RocoRecorder.Studio`（WinExe，x64，引用 `Data` 与 `Compendium`，不引用 App/Recorder）；已加入 `RocoRecorder.sln`。
+- `StudioWorkspace`：自动从 exe 目录向上查找 `RocoRecorder.sln`，默认打开 `artifacts/t12/publish`；也支持 `--workspace <dir>`；读取 `data/compendium.json`、`ui/theme.json`、`ui/layout.json`；只读。
+- 三栏工作台（1720×940）：左侧工作区结构树（虚拟化，根“精灵图鉴（466 物种）”，子项 466）；中间预览（mock 190px 导航 + 真实 `CompendiumView`，1100×760 / 980×620 两档）；右侧工作区信息、预览状态、选中精灵、日志；底部状态栏与“只读模式”提示。
+- 预览尺寸切换同步下拉框；树选中与图鉴列表/详情选中联动（`SelectSpirit`）。
+- `CompendiumView` 增加 `LoadSnapshot(snapshot)`，Studio 直接注入工作区快照，不读取自身 exe 的 data。
+- 自检：`--studiotest <json>` 校验物种数、1100 canvas/7 卡、980 flow/7 卡、默认选中与数据版本；`--studioshot <png> [980]` 渲染整窗截图。
+
+### 14.2 验证结果（Debug）
+
+- `--studiotest` ok=true：workspace=`artifacts/t12/publish`，species=466，mode1100=`canvas`，cards1100=7，selected=迪莫，mode980=`flow`，cards980=7，dataVersion=`official-2026-12-05（compendium@1）`，wroteFiles=false。
+- 构建：0 警告 0 错误。
+- 截图：`artifacts/t12/studio-1100.png`、`studio-980.png`；三栏、树、预览、属性、日志均正常，两档预览无裁切。
+- 按用户要求，不跑 `--uitest/--rectest`。
+
+### 14.3 限制（留给后续）
+
+- 只读：还不能编辑数据/图片/主题/布局，E3–E6 接入。
+- 预览中的左侧导航是 190px mock，不启动真实 ShellWindow；录制页不在 E2 范围。
+- 树只按物种平铺，没有搜索/筛选（E3）。
+- 预览不能拖动卡片；画布编辑在 E6。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -653,3 +682,4 @@ E1 的应用侧前置已完成首版，Studio 本体尚未开始（E2）。
 | v0.1 | 2026-12-05 | 初稿：目标、三块能力、运行时配置路线、E0–E8 推进顺序、开放问题 |
 | v0.2 | 2026-12-05 | 确认独立 Studio、区块级自由画布（整个图鉴页）、980 流式兜底、E1 先行、主题/数据策略；细化 `layout@1` 与 E1/E6 |
 | v0.2.1 | 2026-12-05 | 记录 E1 实施进展、默认布局、自检结果与限制 |
+| v0.2.2 | 2026-12-05 | 记录 E2 Studio 骨架、只读预览、自检结果与限制 |

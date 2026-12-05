@@ -100,10 +100,17 @@ public partial class CompendiumView : UserControl
     public void Refresh()
     {
         var stopwatch = Stopwatch.StartNew();
-        _snapshot = CompendiumStore.Load();
+        var snapshot = CompendiumStore.Load();
         stopwatch.Stop();
+        LoadSnapshot(snapshot);
         LoadMillisecondsForTest = stopwatch.ElapsedMilliseconds;
-        _catalog = _snapshot.Catalog;
+    }
+
+    /// <summary>用指定数据包刷新视图；Studio 用工作区的 compendium.json 调用。</summary>
+    public void LoadSnapshot(CompendiumSnapshot snapshot)
+    {
+        _snapshot = snapshot;
+        _catalog = snapshot.Catalog;
 
         if (!_snapshot.HasData || _catalog is null)
         {
