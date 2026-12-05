@@ -875,6 +875,11 @@ public partial class App : Application
                 window.SetPageForTest("detail");
                 window.RefreshForTest();
                 var detailPage = window.PageForTest;
+                for (var i = 0; i < 55; i++)
+                {
+                    window.PushUndoForTest();
+                }
+                var undoCap = window.UndoDepthForTest;
                 var ok = moved == "400,8,480,700,z1"
                          && clamped == "0,8,320,700,z1"
                          && undone == "400,8,480,700,z1"
@@ -897,7 +902,8 @@ public partial class App : Application
                          && window.UndoDepthForTest >= 1
                          && listPage == "list"
                          && listRect.StartsWith("0,0", StringComparison.Ordinal)
-                         && detailPage == "detail";
+                         && detailPage == "detail"
+                         && undoCap == 50;
 
                 result["layoutPath"] = savedPath;
                 result["moved"] = moved;
@@ -922,6 +928,7 @@ public partial class App : Application
                 result["customVisualsAfter"] = customVisualsAfter;
                 result["elementTargets"] = elementTargets;
                 result["undoDepth"] = window.UndoDepthForTest;
+                result["undoCap"] = undoCap;
                 result["listPage"] = listPage;
                 result["listRect"] = listRect;
                 result["detailPage"] = detailPage;

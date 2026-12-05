@@ -154,6 +154,13 @@ public partial class LayoutEditorWindow : Window
             return;
         }
 
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == Key.Z)
+        {
+            Undo();
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Q:
@@ -268,6 +275,8 @@ public partial class LayoutEditorWindow : Window
     }
 
     public bool UndoForTest() => Undo();
+
+    public void PushUndoForTest() => PushUndo();
 
     public bool ApplyHeroInspectorForTest(double height, bool visible)
     {
