@@ -15,19 +15,19 @@ public sealed class StatRadar : FrameworkElement
 
     private static readonly Color[] Colors =
     [
-        Color.FromRgb(0x5B, 0xAE, 0x63),
-        Color.FromRgb(0xD9, 0x56, 0x3F),
-        Color.FromRgb(0x8A, 0x63, 0xC9),
-        Color.FromRgb(0x3A, 0x82, 0xC4),
-        Color.FromRgb(0x6B, 0x5A, 0xB0),
-        Color.FromRgb(0xE0, 0x8A, 0x3C),
+        Color.FromRgb(0xC9, 0xA8, 0x6A),
+        Color.FromRgb(0xC9, 0xA8, 0x6A),
+        Color.FromRgb(0xC9, 0xA8, 0x6A),
+        Color.FromRgb(0xC9, 0xA8, 0x6A),
+        Color.FromRgb(0xC9, 0xA8, 0x6A),
+        Color.FromRgb(0xC9, 0xA8, 0x6A),
     ];
 
-    private static readonly Brush GridBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xDD)));
-    private static readonly Brush AxisBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xE6)));
-    private static readonly Brush ValueFill = Freeze(new SolidColorBrush(Color.FromArgb(0x66, 0xF2, 0xC9, 0x6B)));
-    private static readonly Brush ValueStroke = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0xA4, 0x41)));
-    private static readonly Brush LabelBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x7C, 0x7C, 0x73)));
+    private static readonly Brush GridBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x30)));
+    private static readonly Brush AxisBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3E)));
+    private static readonly Brush ValueFill = Freeze(new SolidColorBrush(Color.FromArgb(0x33, 0xC9, 0xA8, 0x6A)));
+    private static readonly Brush ValueStroke = Freeze(new SolidColorBrush(Color.FromRgb(0xC9, 0xA8, 0x6A)));
+    private static readonly Brush LabelBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xA1, 0x9C, 0x93)));
     private static readonly string[] ValueColorKeys =
     [
         "radarValueHp", "radarValueAtk", "radarValueSpa",
@@ -44,9 +44,11 @@ public sealed class StatRadar : FrameworkElement
         Freeze(new SolidColorBrush(Colors[5])),
     ];
 
-    private static readonly Typeface ValueTypeface = new(new FontFamily("Microsoft YaHei UI"),
-        FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static readonly Typeface LabelTypeface = new(new FontFamily("Microsoft YaHei UI"),
+    private static readonly Typeface ValueTypeface = new(
+        new FontFamily("Songti SC, Noto Serif SC, Source Han Serif SC, SimSun"),
+        FontStyles.Normal, FontWeights.Medium, FontStretches.Normal);
+    private static readonly Typeface LabelTypeface = new(
+        new FontFamily("PingFang SC, HarmonyOS Sans SC, Microsoft YaHei UI, Segoe UI"),
         FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     private SpiritStats? _stats;

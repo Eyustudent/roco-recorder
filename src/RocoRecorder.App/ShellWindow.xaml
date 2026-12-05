@@ -49,8 +49,11 @@
                                Foreground="{DynamicResource Theme.shellMuted}" FontSize="10.5" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel>
-                    <TextBlock Text="RocoRecorder" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Theme.shellText}" />
-                    <TextBlock Text="洛克王国世界" FontSize="12" Foreground="{DynamicResource Theme.shellNavActiveText}" Margin="0,2,0,16" />
+                    <TextBlock Text="RocoRecorder" FontSize="19" FontWeight="Medium"
+                               FontFamily="Songti SC, Noto Serif SC, Source Han Serif SC, SimSun"
+                               Foreground="{DynamicResource Theme.shellText}" />
+                    <TextBlock Text="洛克王国世界" FontSize="11.5" Foreground="{DynamicResource Theme.shellNavActiveText}"
+                               Opacity="0.85" Margin="0,4,0,18" />
 
                     <RadioButton x:Name="RecorderNav" Content="录制" IsChecked="True"
                                  Style="{StaticResource NavItem}" Checked="OnNavChecked" />

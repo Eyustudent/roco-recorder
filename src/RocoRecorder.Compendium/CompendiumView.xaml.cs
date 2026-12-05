@@ -616,12 +616,12 @@ public partial class CompendiumView : UserControl
     {
         var (text, background, foreground) = multiplier switch
         {
-            >= 2 => ("2", new SolidColorBrush(Color.FromRgb(0x3A, 0x20, 0x20)),
-                new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x9B))),
-            <= 0.5 => ("0.5", new SolidColorBrush(Color.FromRgb(0x1E, 0x30, 0x24)),
-                new SolidColorBrush(Color.FromRgb(0x84, 0xD6, 0xA0))),
-            _ => ("1", new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)),
-                new SolidColorBrush(Color.FromRgb(0x6E, 0x6E, 0x6E))),
+            >= 2 => ("2", new SolidColorBrush(Color.FromRgb(0x2A, 0x1A, 0x1A)),
+                new SolidColorBrush(Color.FromRgb(0xE8, 0xA0, 0xA0))),
+            <= 0.5 => ("0.5", new SolidColorBrush(Color.FromRgb(0x18, 0x25, 0x1C)),
+                new SolidColorBrush(Color.FromRgb(0x9B, 0xD0, 0xA6))),
+            _ => ("1", new SolidColorBrush(Color.FromRgb(0x17, 0x17, 0x1A)),
+                new SolidColorBrush(Color.FromRgb(0x70, 0x6C, 0x65))),
         };
 
         return new TextBlock
@@ -1175,14 +1175,14 @@ public partial class CompendiumView : UserControl
 
         var corner = new Border
         {
-            Background = HexBrush("#1D1D1D"),
+            Background = HexBrush("#17171A"),
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(1),
             Padding = new Thickness(8, 4, 8, 4),
             Child = new TextBlock
             {
                 Text = "对比项",
-                Foreground = HexBrush("#8A8A8A"),
+                Foreground = HexBrush("#A19C93"),
                 FontSize = 10.5,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -1238,16 +1238,17 @@ public partial class CompendiumView : UserControl
         names.Children.Add(new TextBlock
         {
             Text = spirit.Name,
-            Foreground = HexBrush("#F2F2F2"),
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
+            Foreground = HexBrush("#F2EFE9"),
+            FontFamily = new FontFamily("Songti SC, Noto Serif SC, Source Han Serif SC, SimSun"),
+            FontSize = 13,
+            FontWeight = FontWeights.Medium,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 150,
         });
         names.Children.Add(new TextBlock
         {
             Text = $"NO.{spirit.DexNo:000} · {string.Join("/", spirit.Types ?? [])}",
-            Foreground = HexBrush("#8A8A8A"),
+            Foreground = HexBrush("#A19C93"),
             FontSize = 9,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 150,
@@ -1260,11 +1261,13 @@ public partial class CompendiumView : UserControl
         {
             actions.Children.Add(new Border
             {
-                Background = HexBrush("#2E3F2E"),
-                CornerRadius = new CornerRadius(4),
+                Background = HexBrush("#2A2419"),
+                BorderBrush = HexBrush("#6B5836"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(5, 1, 5, 1),
                 Margin = new Thickness(0, 0, 4, 0),
-                Child = new TextBlock { Text = "基准", Foreground = HexBrush("#B8E0B0"), FontSize = 9 },
+                Child = new TextBlock { Text = "基准", Foreground = HexBrush("#E8C98F"), FontSize = 9 },
             });
         }
         else
@@ -1296,10 +1299,10 @@ public partial class CompendiumView : UserControl
 
         return new Border
         {
-            Background = HexBrush(isBaseline ? "#203026" : "#202020"),
-            BorderBrush = HexBrush(isBaseline ? "#3E6B45" : "#2E2E2E"),
+            Background = HexBrush(isBaseline ? "#1F1B14" : "#17171A"),
+            BorderBrush = HexBrush(isBaseline ? "#C9A86A" : "#2C2C30"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(8),
             Margin = new Thickness(2),
             Padding = new Thickness(5, 4, 5, 4),
             Child = stack,
@@ -1310,14 +1313,14 @@ public partial class CompendiumView : UserControl
     {
         var border = new Border
         {
-            Background = HexBrush("#1D1D1D"),
+            Background = HexBrush("#17171A"),
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(1),
             Padding = new Thickness(8, 2, 8, 2),
             Child = new TextBlock
             {
                 Text = text,
-                Foreground = HexBrush("#A8A8A8"),
+                Foreground = HexBrush("#A19C93"),
                 FontSize = 10.5,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -1333,7 +1336,7 @@ public partial class CompendiumView : UserControl
         var wrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 3, 0) };
         if (types.Count == 0)
         {
-            wrap.Children.Add(CompareText("—", 10.5, "#8A8A8A"));
+            wrap.Children.Add(CompareText("—", 10.5, "#706C65"));
         }
         else
         {
@@ -1352,7 +1355,7 @@ public partial class CompendiumView : UserControl
 
         var border = new Border
         {
-            Background = HexBrush("#1B1B1B"),
+            Background = HexBrush("#17171A"),
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(1),
             Child = wrap,
@@ -1392,7 +1395,7 @@ public partial class CompendiumView : UserControl
             stack.Children.Add(new TextBlock
             {
                 Text = value.ToString(),
-                Foreground = HexBrush(isBest ? "#9BE3A6" : "#E6E6E6"),
+                Foreground = HexBrush(isBest ? "#E8C98F" : "#F2EFE9"),
                 FontSize = 13,
                 FontWeight = isBest ? FontWeights.SemiBold : FontWeights.Normal,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -1402,7 +1405,7 @@ public partial class CompendiumView : UserControl
                 stack.Children.Add(new TextBlock
                 {
                     Text = delta == 0 ? "= 基准" : delta > 0 ? $"+{delta}" : delta.ToString(),
-                    Foreground = HexBrush(delta > 0 ? "#84D6A0" : delta < 0 ? "#D69A9A" : "#8A8A8A"),
+                    Foreground = HexBrush(delta > 0 ? "#C9A86A" : delta < 0 ? "#D69A9A" : "#8C877C"),
                     FontSize = 9,
                     HorizontalAlignment = HorizontalAlignment.Center,
                 });
@@ -1410,8 +1413,8 @@ public partial class CompendiumView : UserControl
 
             var border = new Border
             {
-                Background = HexBrush(isBest ? "#1E3024" : "#1B1B1B"),
-                BorderBrush = HexBrush(isBest ? "#35603F" : "#2A2A2A"),
+                Background = HexBrush(isBest ? "#2A2419" : "#17171A"),
+                BorderBrush = HexBrush(isBest ? "#6B5836" : "#2C2C30"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
                 Margin = new Thickness(1),
@@ -1433,7 +1436,7 @@ public partial class CompendiumView : UserControl
         var block = new TextBlock
         {
             Text = text,
-            Foreground = HexBrush("#CFCFCF"),
+            Foreground = HexBrush("#E8E2D6"),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
             MaxHeight = 48,
@@ -1441,7 +1444,7 @@ public partial class CompendiumView : UserControl
         };
         var border = new Border
         {
-            Background = HexBrush("#1B1B1B"),
+            Background = HexBrush("#17171A"),
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(1),
             Padding = new Thickness(7, 3, 7, 3),
@@ -1508,14 +1511,14 @@ public partial class CompendiumView : UserControl
             stack.Children.Add(new TextBlock
             {
                 Text = $"仅 {spirits[i].Name}",
-                Foreground = HexBrush("#E6E6E6"),
+                Foreground = HexBrush("#F2EFE9"),
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
             });
             stack.Children.Add(new TextBlock
             {
                 Text = $"{unique.Count} 条",
-                Foreground = HexBrush("#8A8A8A"),
+                Foreground = HexBrush("#A19C93"),
                 FontSize = 9.5,
                 Margin = new Thickness(0, 1, 0, 4),
             });
@@ -1541,7 +1544,7 @@ public partial class CompendiumView : UserControl
 
             CompareUniqueHost.Children.Add(new Border
             {
-                Background = HexBrush("#1B1B1B"),
+                Background = HexBrush("#17171A"),
                 CornerRadius = new CornerRadius(6),
                 Margin = new Thickness(2),
                 Padding = new Thickness(8, 6, 8, 6),
@@ -1922,6 +1925,7 @@ public partial class CompendiumView : UserControl
         var favorite = _favorites.IsSpiritFavorite(target.Id);
         var group = _favorites.GroupOfSpirit(target.Id);
         DetailFavBtn.Content = favorite ? "★ 已收藏" : "☆ 收藏";
+        DetailFavBtn.Style = (Style)FindResource(favorite ? "GoldButton" : "NavButton");
         DetailFavBtn.ToolTip = favorite ? $"已收藏 · {group}" : "收藏这只精灵";
         DetailFavGroup.Visibility = favorite ? Visibility.Visible : Visibility.Collapsed;
         SelectFavoriteGroup(DetailFavGroup, group);
@@ -1937,6 +1941,7 @@ public partial class CompendiumView : UserControl
         var favorite = _favorites.IsSkillFavorite(_currentSkill.Id);
         var group = _favorites.GroupOfSkill(_currentSkill.Id);
         SkillFavBtn.Content = favorite ? "★ 已收藏" : "☆ 收藏";
+        SkillFavBtn.Style = (Style)FindResource(favorite ? "GoldButton" : "NavButton");
         SkillFavBtn.ToolTip = favorite ? $"已收藏 · {group}" : "收藏这个技能";
         SkillFavGroup.Visibility = favorite ? Visibility.Visible : Visibility.Collapsed;
         SelectFavoriteGroup(SkillFavGroup, group);
@@ -2424,7 +2429,7 @@ public partial class CompendiumView : UserControl
             AbilitiesHost.Children.Add(new TextBlock
             {
                 Text = "未知",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x80)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0xA1, 0x9C, 0x93)),
                 FontSize = 12,
             });
             return;
@@ -2438,7 +2443,7 @@ public partial class CompendiumView : UserControl
                 Text = string.IsNullOrWhiteSpace(ability.Name) ? "未知特性" : ability.Name,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 12.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x20)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xEF, 0xE9)),
             });
             if (!string.IsNullOrWhiteSpace(ability.Text))
             {
@@ -2446,7 +2451,7 @@ public partial class CompendiumView : UserControl
                 {
                     Text = ability.Text,
                     TextWrapping = TextWrapping.Wrap,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x5E)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xA1, 0x9C, 0x93)),
                     FontSize = 11.5,
                     Margin = new Thickness(0, 3, 0, 0),
                     LineHeight = 18,
@@ -2455,11 +2460,11 @@ public partial class CompendiumView : UserControl
 
             AbilitiesHost.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0xF8, 0xF8, 0xF2)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xEC, 0xEC, 0xE3)),
+                Background = new SolidColorBrush(Color.FromRgb(0x17, 0x17, 0x1A)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x30)),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(11),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12),
                 Margin = new Thickness(0, 0, 0, 7),
                 Child = panel,
             });
@@ -2486,7 +2491,7 @@ public partial class CompendiumView : UserControl
                 {
                     Text = "→",
                     FontSize = 18,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0xB5, 0xB5, 0xAA)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x70, 0x6C, 0x65)),
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(8, 18, 8, 0),
                 });
@@ -2515,8 +2520,8 @@ public partial class CompendiumView : UserControl
             FontSize = ThemeNumber("Theme.EN.evolutionFontSize", 11),
             FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
             Foreground = active
-                ? ThemeBrush("Theme.E.chipActiveText", Color.FromRgb(0x2F, 0x5D, 0x2A))
-                : ThemeBrush("Theme.E.chipText", Color.FromRgb(0x3A, 0x3A, 0x35)),
+                ? ThemeBrush("Theme.E.chipActiveText", Color.FromRgb(0xE8, 0xC9, 0x8F))
+                : ThemeBrush("Theme.E.chipText", Color.FromRgb(0xA1, 0x9C, 0x93)),
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 5, 0, 0),
@@ -2527,11 +2532,11 @@ public partial class CompendiumView : UserControl
             Content = panel,
             Style = (Style)FindResource("EvolutionButton"),
             Background = active
-                ? ThemeBrush("Theme.E.chipActiveBackground", Color.FromRgb(0xE9, 0xF4, 0xE3))
-                : ThemeBrush("Theme.E.evolutionBackground", Color.FromRgb(0xF7, 0xF7, 0xF2)),
+                ? ThemeBrush("Theme.E.chipActiveBackground", Color.FromRgb(0x2A, 0x24, 0x19))
+                : ThemeBrush("Theme.E.evolutionBackground", Color.FromRgb(0x17, 0x17, 0x1A)),
             BorderBrush = active
-                ? ThemeBrush("Theme.accent", Color.FromRgb(0x6F, 0xAF, 0x5F))
-                : ThemeBrush("Theme.E.evolutionBorder", Color.FromRgb(0xE4, 0xE4, 0xDA)),
+                ? ThemeBrush("Theme.accent", Color.FromRgb(0xC9, 0xA8, 0x6A))
+                : ThemeBrush("Theme.E.evolutionBorder", Color.FromRgb(0x2C, 0x2C, 0x30)),
             Margin = new Thickness(0, 0, 0, 4),
             ToolTip = target.Id,
         };
@@ -2571,14 +2576,14 @@ public partial class CompendiumView : UserControl
             Content = text,
             Style = (Style)FindResource("ChipButton"),
             Background = active
-                ? ThemeBrush("Theme.E.chipActiveBackground", Color.FromRgb(0xDF, 0xEF, 0xD8))
-                : ThemeBrush("Theme.E.chipBackground", Color.FromRgb(0xF2, 0xF2, 0xEC)),
+                ? ThemeBrush("Theme.E.chipActiveBackground", Color.FromRgb(0x2A, 0x24, 0x19))
+                : ThemeBrush("Theme.E.chipBackground", Color.FromRgb(0x20, 0x20, 0x24)),
             BorderBrush = active
-                ? ThemeBrush("Theme.accent", Color.FromRgb(0x6F, 0xAF, 0x5F))
-                : ThemeBrush("Theme.E.chipBorder", Color.FromRgb(0xDE, 0xDE, 0xD4)),
+                ? ThemeBrush("Theme.accent", Color.FromRgb(0xC9, 0xA8, 0x6A))
+                : ThemeBrush("Theme.E.chipBorder", Color.FromRgb(0x2C, 0x2C, 0x30)),
             Foreground = active
-                ? ThemeBrush("Theme.E.chipActiveText", Color.FromRgb(0x2F, 0x5D, 0x2A))
-                : ThemeBrush("Theme.E.chipText", Color.FromRgb(0x33, 0x33, 0x2F)),
+                ? ThemeBrush("Theme.E.chipActiveText", Color.FromRgb(0xE8, 0xC9, 0x8F))
+                : ThemeBrush("Theme.E.chipText", Color.FromRgb(0xF2, 0xEF, 0xE9)),
             Margin = new Thickness(0, 0, 7, 7),
         };
         button.Click += (_, _) => onClick();
@@ -2644,8 +2649,8 @@ public partial class CompendiumView : UserControl
 /// <summary>列表行：只存展示所需的轻量字段，图标按路径延迟加载。</summary>
 public sealed class SpiritRow : INotifyPropertyChanged
 {
-    private static readonly Brush FavoriteOn = new SolidColorBrush(Color.FromRgb(0xE8, 0xB4, 0x5A));
-    private static readonly Brush FavoriteOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
+    private static readonly Brush FavoriteOn = new SolidColorBrush(Color.FromRgb(0xC9, 0xA8, 0x6A));
+    private static readonly Brush FavoriteOff = new SolidColorBrush(Color.FromRgb(0x70, 0x6C, 0x65));
     private bool _isCompared;
     private bool _isFavorite;
     private string _favoriteGroup = FavoritesStore.DefaultGroup;
@@ -2733,8 +2738,8 @@ public sealed class SpiritRow : INotifyPropertyChanged
 /// <summary>技能列表行：579 条技能一次性建轻量行，筛选只换 ItemsSource。</summary>
 public sealed class SkillRow : INotifyPropertyChanged
 {
-    private static readonly Brush FavoriteOn = new SolidColorBrush(Color.FromRgb(0xE8, 0xB4, 0x5A));
-    private static readonly Brush FavoriteOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
+    private static readonly Brush FavoriteOn = new SolidColorBrush(Color.FromRgb(0xC9, 0xA8, 0x6A));
+    private static readonly Brush FavoriteOff = new SolidColorBrush(Color.FromRgb(0x70, 0x6C, 0x65));
     private bool _isFavorite;
     private string _favoriteGroup = FavoritesStore.DefaultGroup;
 

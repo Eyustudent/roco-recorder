@@ -1407,7 +1407,7 @@ public partial class App : Application
 
                 var ok = mode1100 == "canvas"
                          && cards1100 >= 6
-                         && accentDefault.Equals("#6FAF5F", StringComparison.OrdinalIgnoreCase)
+                         && accentDefault.Equals("#C9A86A", StringComparison.OrdinalIgnoreCase)
                          && accentOverride.Equals("#FF0000", StringComparison.OrdinalIgnoreCase)
                          && mode980 == "flow"
                          && cards980 >= 6;
