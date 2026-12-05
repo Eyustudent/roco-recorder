@@ -68,6 +68,12 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--colorpickertest"))
+        {
+            RunColorPickerTest(e.Args);
+            return;
+        }
+
         if (e.Args.Contains("--studiolayoutshot"))
         {
             RunLayoutShot(e.Args);
@@ -877,6 +883,50 @@ public partial class App : Application
         });
     }
 
+    private void RunColorPickerTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--colorpickertest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("colorpicker.png");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            ColorPickerWindow? window = null;
+            try
+            {
+                window = new ColorPickerWindow(System.Windows.Media.Color.FromRgb(0xE8, 0x89, 0x3C))
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                window.Show();
+                await Task.Delay(400);
+                window.RenderTo(outputPath);
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(outputPath + ".error.txt", ex.ToString());
+                Shutdown(1);
+            }
+            finally
+            {
+                try
+                {
+                    window?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+        });
+    }
+
     private void RunLayoutShot(string[] args)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -905,6 +955,10 @@ public partial class App : Application
                 var detail = args.Contains("detail:1");
                 window.SetPageForTest(detail ? "detail" : "list");
                 window.SelectForTest(detail ? "hero" : "list");
+                if (args.Contains("move:1"))
+                {
+                    window.MoveCardForTest(detail ? "hero" : "list", 96, 260);
+                }
                 window.RenderTo(outputPath);
                 Shutdown(0);
             }

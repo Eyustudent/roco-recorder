@@ -89,6 +89,23 @@ public partial class LayoutEditorWindow : Window
         return item is null ? "" : $"{item.X:0},{item.Y:0},{item.W:0},{item.H:0},z{item.Z}";
     }
 
+    public void MoveCardForTest(string id, double x, double y)
+    {
+        var item = _layout.Find(id, _page);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.X = x;
+        item.Y = y;
+        Preview.LoadLayout(_layout);
+        Preview.SelectLayoutCard(id);
+        Preview.UpdateLayout();
+        UpdateInspector();
+        UpdateBottom();
+    }
+
     public void SelectForTest(string id) => SelectCard(id);
 
     public void ApplyRectForTest(string id, double x, double y, double w, double h)
@@ -553,12 +570,29 @@ public partial class LayoutEditorWindow : Window
             BorderBrush = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
             BorderThickness = new Thickness(1),
             Background = BrushOf(value),
-            ToolTip = "支持 #RRGGBB / #AARRGGBB",
+            Cursor = System.Windows.Input.Cursors.Hand,
+            ToolTip = "点击打开取色器；也可直接输入 #RRGGBB / #AARRGGBB",
         };
         Grid.SetColumn(box, 1);
         Grid.SetColumn(swatch, 2);
         grid.Children.Add(box);
         grid.Children.Add(swatch);
+
+        swatch.MouseLeftButtonDown += (_, _) =>
+        {
+            var initial = CompendiumTheme.TryColor(box.Text, out var current) ? current : Colors.White;
+            var picker = new ColorPickerWindow(initial);
+            if (Window.GetWindow(this) is { } owner)
+            {
+                picker.Owner = owner;
+            }
+
+            if (picker.ShowDialog() == true)
+            {
+                box.Text = $"#{picker.SelectedColor.R:X2}{picker.SelectedColor.G:X2}{picker.SelectedColor.B:X2}";
+                Commit();
+            }
+        };
 
         void Commit()
         {

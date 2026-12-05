@@ -64,6 +64,8 @@ public sealed partial class CompendiumCanvas
 
         SelectedId = id;
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+        InvalidateMeasure();
+        InvalidateArrange();
         InvalidateVisual();
     }
 

@@ -161,7 +161,7 @@ public sealed partial class CompendiumCanvas : Panel
                 continue;
             }
 
-            SetZIndex(child, item.Z);
+            SetZIndex(child, IsSelected(item) ? 1000 : item.Z);
             child.Measure(new Size(item.W, item.H));
             bottom = Math.Max(bottom, item.Y + item.H);
             ArrangedCardCount++;
@@ -181,9 +181,14 @@ public sealed partial class CompendiumCanvas : Panel
                 continue;
             }
 
+            SetZIndex(child, IsSelected(item) ? 1000 : item.Z);
             child.Arrange(new Rect(item.X, item.Y, item.W, item.H));
         }
     }
+
+    private bool IsSelected(LayoutItem item) =>
+        SelectedId is not null &&
+        string.Equals(item.Id, SelectedId, StringComparison.OrdinalIgnoreCase);
 
     private bool IsListPage => string.Equals(Page, "list", StringComparison.OrdinalIgnoreCase);
 
