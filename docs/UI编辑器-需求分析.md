@@ -1208,6 +1208,8 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 
 Studio 默认启动改为 `StudioShellWindow`，顶部固定四个标签页：
 
+![统一工作台](images/workbench.png)
+
 | 标签 | 内容 | 实现 |
 |---|---|---|
 | 设计 | 图层树 / 画布 / 属性 | `LayoutEditorWindow` |
