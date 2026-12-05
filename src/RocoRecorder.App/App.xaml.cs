@@ -154,6 +154,12 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--compendiumtest"))
+        {
+            RunCompendiumTest(e.Args);
+            return;
+        }
+
         if (e.Args.Contains("--hotkeytest"))
         {
             RunHotkeyTest(e.Args);
@@ -991,6 +997,120 @@ public partial class App : Application
         });
     }
 
+    /// <summary>T12：图鉴自检，验证数据加载、默认列表、虚拟化、变体与技能池。</summary>
+    private void RunCompendiumTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--compendiumtest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("compendiumtest.json");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            ShellWindow? main = null;
+            try
+            {
+                var root = Path.GetDirectoryName(outputPath) ?? Path.GetFullPath(".");
+                var assets = Path.Combine(root, "compendiumtest-assets");
+                Directory.CreateDirectory(assets);
+                SettingsStore.DirectoryOverride = Path.Combine(assets, "settings-compendium");
+
+                main = new ShellWindow
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                main.Initialize(new AppSettings
+                {
+                    OutputDirectory = assets,
+                    CountdownSeconds = 0,
+                    Fps = 30,
+                });
+                main.Show();
+                await Task.Delay(900);
+
+                main.SelectCompendiumForTest();
+                await Task.Delay(500);
+                main.UpdateLayout();
+
+                var species = main.CompendiumSpeciesCountForTest;
+                var realized = main.CompendiumRealizedRowsForTest;
+                var loadMs = main.CompendiumLoadMillisecondsForTest;
+                var defaultTitle = main.CompendiumDetailTitleForTest;
+                var defaultSkills = main.CompendiumSkillCountForTest;
+                var defaultFirstSkill = main.CompendiumFirstSkillForTest;
+                var defaultVariants = main.CompendiumVariantCountForTest;
+
+                var formTitle = main.CompendiumShowSpiritForTest("spirit-2");
+                var formSkills = main.CompendiumSkillCountForTest;
+                var formVariants = main.CompendiumVariantCountForTest;
+
+                var evolutionTitle = main.CompendiumSelectForTest("spirit-13");
+
+                var ok = species >= 460
+                         && species <= 700
+                         && realized > 0
+                         && realized < species / 2
+                         && loadMs < 1500
+                         && defaultTitle == "迪莫"
+                         && defaultSkills > 0
+                         && defaultVariants >= 5
+                         && formTitle.Contains("圣光", StringComparison.Ordinal)
+                         && formSkills > 0
+                         && formVariants >= 5
+                         && evolutionTitle == "火神";
+
+                result["species"] = species;
+                result["realizedRows"] = realized;
+                result["loadMs"] = loadMs;
+                result["defaultTitle"] = defaultTitle;
+                result["defaultSkills"] = defaultSkills;
+                result["defaultFirstSkill"] = defaultFirstSkill;
+                result["defaultVariants"] = defaultVariants;
+                result["formTitle"] = formTitle;
+                result["formSkills"] = formSkills;
+                result["formVariants"] = formVariants;
+                result["evolutionTitle"] = evolutionTitle;
+                result["ok"] = ok;
+                code = ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                WriteCrash(ex, "compendiumtest");
+                result["error"] = ex.Message;
+            }
+            finally
+            {
+                try
+                {
+                    main?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                    File.WriteAllText(outputPath,
+                        JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
+            }
+        });
+    }
+
     /// <summary>调试：把主窗口离屏渲染成 PNG，用于人工核对配色与布局。</summary>
     private void RunUiShot(string[] args)
     {
@@ -1034,6 +1154,14 @@ public partial class App : Application
                 {
                     window.SelectCompendiumForTest();
                     await Task.Delay(400);
+
+                    if (args.Contains("skills:1"))
+                    {
+                        window.CompendiumShowSpiritForTest("spirit-1");
+                        await Task.Delay(300);
+                        window.CompendiumScrollToSkillsForTest();
+                        await Task.Delay(500);
+                    }
                 }
 
                 var root = (FrameworkElement)window.Content;

@@ -38,7 +38,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="176" />
+            <ColumnDefinition Width="190" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -46,7 +46,7 @@
             <DockPanel Margin="12,18,12,12">
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock x:Name="DataVersionText" Text="数据版本：—"
-                               Foreground="#6D6D6D" FontSize="11" TextWrapping="Wrap" />
+                               Foreground="#6D6D6D" FontSize="10.5" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Text="RocoRecorder" FontSize="18" FontWeight="SemiBold" Foreground="#E6E6E6" />

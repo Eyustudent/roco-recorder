@@ -1,9 +1,8 @@
 namespace RocoRecorder.Data;
 
 /// <summary>
-/// 图鉴数据包（schema = compendium@1）的实体骨架。
-/// T11 只定义结构与读取/校验入口，不实现图鉴业务。
-/// 字段沿用《阶段二-精灵图鉴-需求分析》§4.2，保留英文键名。
+/// 图鉴数据包（schema = compendium@1）的实体。
+/// 字段沿用《阶段二-精灵图鉴-需求分析》§4.2，保留英文键名；缺省字段一律为 null。
 /// </summary>
 public sealed record CompendiumPackage(
     string Schema,
@@ -20,27 +19,37 @@ public sealed record Spirit(
     string Id,
     int DexNo,
     string Name,
-    List<string>? Aliases,
-    List<string>? Types,
-    SpiritStats? Stats,
-    List<Ability>? Abilities,
-    Evolution? Evolution,
-    List<Variant>? Variants,
-    SpiritAssets? Assets);
+    string? NameEn = null,
+    string? BaseName = null,
+    string? FormName = null,
+    List<string>? Aliases = null,
+    List<string>? Types = null,
+    SpiritStats? Stats = null,
+    List<Ability>? Abilities = null,
+    Evolution? Evolution = null,
+    List<string>? EvolutionChain = null,
+    string? SpeciesId = null,
+    List<Variant>? Variants = null,
+    string? Height = null,
+    string? Weight = null,
+    string? Description = null,
+    SpiritAssets? Assets = null,
+    int Order = 0)
+{
+    /// <summary>列表里是否作为独立物种展示（形态默认合并到物种内）。</summary>
+    public bool IsSpecies => Order < 10000;
+}
 
-public sealed record SpiritStats(int Hp, int Atk, int Spa, int Def, int Spd, int Spe);
+public sealed record SpiritStats(int Hp, int Atk, int Spa, int Def, int Spd, int Spe)
+{
+    public int Total => Hp + Atk + Spa + Def + Spd + Spe;
+}
 
 public sealed record Ability(string Name, string? Text);
 
 public sealed record Evolution(string? From, string? To);
 
-public sealed record Variant(
-    string Id,
-    string Name,
-    List<string>? Types,
-    SpiritStats? Stats,
-    List<Ability>? Abilities,
-    SpiritAssets? Assets);
+public sealed record Variant(string Id, string? Name, string? FormName = null, SpiritAssets? Assets = null);
 
 public sealed record SpiritAssets(string? Icon, string? Portrait);
 

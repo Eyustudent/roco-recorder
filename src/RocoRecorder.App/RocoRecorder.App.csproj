@@ -22,9 +22,21 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 数据包与本地图标缓存随程序发布到 exe 旁的 data\ 目录；单文件发布时作为普通文件保留。 -->
+    <Content Include="data\compendium.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="data\icons\**\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\RocoRecorder.Recorder\RocoRecorder.Recorder.csproj" />
     <ProjectReference Include="..\RocoRecorder.Compendium\RocoRecorder.Compendium.csproj" />
     <ProjectReference Include="..\RocoRecorder.Data\RocoRecorder.Data.csproj" />
   </ItemGroup>
+
+  <Target Name="CopyCompendiumPackage" AfterTargets="Publish">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\data\compendium.json"
+          DestinationFolder="$(PublishDir)data"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

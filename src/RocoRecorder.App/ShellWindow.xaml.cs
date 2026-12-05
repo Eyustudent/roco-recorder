@@ -240,4 +240,26 @@ public partial class ShellWindow : Window
     public void SelectCompendiumForTest() => CompendiumNav.IsChecked = true;
 
     public void SelectRecorderForTest() => RecorderNav.IsChecked = true;
+
+    // ---- 图鉴自检（--compendiumtest）：数据加载、详情、变体、虚拟化 ----
+
+    public int CompendiumSpeciesCountForTest => Compendium.SpeciesCountForTest;
+
+    public int CompendiumRealizedRowsForTest => Compendium.RealizedRowCountForTest;
+
+    public string CompendiumDetailTitleForTest => Compendium.DetailTitleForTest;
+
+    public int CompendiumSkillCountForTest => Compendium.SkillCountForTest;
+
+    public string CompendiumFirstSkillForTest => Compendium.FirstSkillForTest;
+
+    public int CompendiumVariantCountForTest => Compendium.VariantCountForTest;
+
+    public long CompendiumLoadMillisecondsForTest => Compendium.LoadMillisecondsForTest;
+
+    public string CompendiumSelectForTest(string id) => Compendium.SelectSpiritForTest(id);
+
+    public string CompendiumShowSpiritForTest(string id) => Compendium.ShowSpiritForTest(id);
+
+    public void CompendiumScrollToSkillsForTest() => Compendium.ScrollToSkillsForTest();
 }
