@@ -5,11 +5,11 @@
         xmlns:cmp="clr-namespace:RocoRecorder.Compendium;assembly=RocoRecorder.Compendium"
         Title="RocoRecorder · 洛克王国世界录屏与图鉴"
         Width="1100" Height="760" MinWidth="980" MinHeight="620"
-        Background="#1E1E1E" Foreground="#E6E6E6"
+        Background="{DynamicResource Theme.shellBackground}" Foreground="{DynamicResource Theme.shellText}"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <Style x:Key="NavItem" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#C8C8C8" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.shellNavText}" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Margin" Value="0,4" />
             <Setter Property="Padding" Value="10,8" />
@@ -23,11 +23,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavBorder" Property="Background" Value="#242424" />
+                                <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource Theme.shellNavHover}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="NavBorder" Property="Background" Value="#2D3B2D" />
-                                <Setter Property="Foreground" Value="#8FD18F" />
+                                <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource Theme.shellNavActive}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Theme.shellNavActiveText}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -42,15 +42,15 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="#181818" BorderBrush="#2A2A2A" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="{DynamicResource Theme.shellNavBackground}" BorderBrush="{DynamicResource Theme.shellBorder}" BorderThickness="0,0,1,0">
             <DockPanel Margin="12,18,12,12">
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock x:Name="DataVersionText" Text="数据版本：—"
-                               Foreground="#6D6D6D" FontSize="10.5" TextWrapping="Wrap" />
+                               Foreground="{DynamicResource Theme.shellMuted}" FontSize="10.5" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel>
-                    <TextBlock Text="RocoRecorder" FontSize="18" FontWeight="SemiBold" Foreground="#E6E6E6" />
-                    <TextBlock Text="洛克王国世界" FontSize="12" Foreground="#8FD18F" Margin="0,2,0,16" />
+                    <TextBlock Text="RocoRecorder" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Theme.shellText}" />
+                    <TextBlock Text="洛克王国世界" FontSize="12" Foreground="{DynamicResource Theme.shellNavActiveText}" Margin="0,2,0,16" />
 
                     <RadioButton x:Name="RecorderNav" Content="录制" IsChecked="True"
                                  Style="{StaticResource NavItem}" Checked="OnNavChecked" />
@@ -58,7 +58,7 @@
                                  Style="{StaticResource NavItem}" Checked="OnNavChecked" />
 
                     <TextBlock Text="录屏与图鉴共享托盘、设置、日志与单实例。"
-                               Foreground="#6D6D6D" FontSize="11" TextWrapping="Wrap" Margin="2,20,2,0" />
+                               Foreground="{DynamicResource Theme.shellMuted}" FontSize="11" TextWrapping="Wrap" Margin="2,20,2,0" />
                 </StackPanel>
             </DockPanel>
         </Border>

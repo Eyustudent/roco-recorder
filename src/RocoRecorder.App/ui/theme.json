@@ -1,0 +1,45 @@
+{
+  "schema": "theme@1",
+  "colors": {
+    "pageBackground": "#1E1E1E",
+    "cardBackground": "#FFFFFF",
+    "cardBorder": "#E7E7DE",
+    "textPrimary": "#1D1D1B",
+    "textSecondary": "#5F5F57",
+    "sectionTitle": "#1D1D1B",
+    "accent": "#6FAF5F",
+    "accentHover": "#5C994E",
+    "navBackground": "#E8893C",
+    "navHover": "#D4772A",
+    "chipBackground": "#F2F2EC",
+    "chipBorder": "#DEDED4",
+    "chipText": "#33332F",
+    "listBackground": "#222222",
+    "listBorder": "#333333",
+    "listText": "#EFEFEF",
+    "listSubText": "#8D8D8D",
+    "shellBackground": "#1E1E1E",
+    "shellText": "#E6E6E6",
+    "shellMuted": "#6D6D6D",
+    "shellBorder": "#2A2A2A",
+    "shellNavBackground": "#181818",
+    "shellNavText": "#C8C8C8",
+    "shellNavHover": "#242424",
+    "shellNavActive": "#2D3B2D",
+    "shellNavActiveText": "#8FD18F"
+  },
+  "radii": {
+    "card": 12,
+    "hero": 14,
+    "chip": 16
+  },
+  "spacing": {
+    "cardPadding": 18,
+    "cardGap": 12
+  },
+  "fonts": {
+    "body": 12.5,
+    "sectionTitle": 15,
+    "heroName": 30
+  }
+}

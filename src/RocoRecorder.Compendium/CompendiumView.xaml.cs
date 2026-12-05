@@ -18,11 +18,26 @@ public partial class CompendiumView : UserControl
     public CompendiumView()
     {
         InitializeComponent();
+        CompendiumTheme.Apply(this, ThemeStore.Load());
+        CanvasHost.Layout = LayoutStore.Load();
         Refresh();
     }
 
     /// <summary>导航栏/页头显示的数据版本（加载失败时为“无数据（compendium@1）”）。</summary>
     public string DataVersion { get; private set; } = $"无数据（{CompendiumSchema.Version}）";
+
+    public string LayoutModeForTest => CanvasHost.IsFlowMode ? "flow" : "canvas";
+
+    public int LayoutCardCountForTest => CanvasHost.ArrangedCardCount;
+
+    public double LayoutListWidthForTest => CanvasHost.ArrangedListWidth;
+
+    public string AccentHexForTest =>
+        Resources["Theme.accent"] is SolidColorBrush brush ? CompendiumTheme.ToHex(brush.Color) : "";
+
+    public void ApplyThemeForTest(ThemeConfig config) => CompendiumTheme.Apply(this, config);
+
+    public void ApplyLayoutForTest(CompendiumLayout layout) => CanvasHost.Layout = layout;
 
     /// <summary>供 --compendiumtest 检查列表行数。</summary>
     public int SpeciesCountForTest => _rows.Count;
@@ -95,7 +110,7 @@ public partial class CompendiumView : UserControl
             DataVersion = _snapshot.DisplayVersion;
             CountText.Text = "0 个物种";
             SpiritList.ItemsSource = null;
-            DetailPanel.Visibility = Visibility.Collapsed;
+            CanvasHost.Visibility = Visibility.Collapsed;
             EmptyHint.Visibility = Visibility.Visible;
             EmptyStatusText.Text = _snapshot.Status +
                                    (_snapshot.SourcePath is null ? "" : "\n" + _snapshot.SourcePath);
@@ -126,7 +141,7 @@ public partial class CompendiumView : UserControl
         }
 
         SpiritList.ItemsSource = _rows;
-        DetailPanel.Visibility = Visibility.Visible;
+        CanvasHost.Visibility = Visibility.Visible;
         EmptyHint.Visibility = Visibility.Collapsed;
 
         if (_rows.Count > 0)
@@ -153,7 +168,7 @@ public partial class CompendiumView : UserControl
             return;
         }
 
-        DetailPanel.Visibility = Visibility.Visible;
+        CanvasHost.Visibility = Visibility.Visible;
         EmptyHint.Visibility = Visibility.Collapsed;
 
         _currentSpirit = spirit;
@@ -193,7 +208,7 @@ public partial class CompendiumView : UserControl
             SourceText.Text += $"　来源：{_snapshot.SourcePath}";
         }
 
-        DetailScroll.ScrollToTop();
+        PageScroll.ScrollToTop();
     }
 
     private void BuildTypes(IReadOnlyList<string>? types)

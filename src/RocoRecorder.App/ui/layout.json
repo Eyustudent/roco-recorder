@@ -1,0 +1,20 @@
+{
+  "schema": "layout@1",
+  "canvas": {
+    "width": 846,
+    "height": 688
+  },
+  "flowBreakpoint": 840,
+  "gap": 12,
+  "flowListWidth": 356,
+  "flowOrder": ["list", "hero", "abilities", "evolution", "variants", "skills", "source"],
+  "items": [
+    { "id": "list", "x": 0, "y": 0, "w": 356, "h": 660, "z": 0, "visible": true, "locked": true },
+    { "id": "hero", "x": 372, "y": 0, "w": 474, "h": 660, "z": 1, "visible": true, "locked": false },
+    { "id": "abilities", "x": 372, "y": 672, "w": 474, "h": 140, "z": 2, "visible": true, "locked": false },
+    { "id": "evolution", "x": 372, "y": 824, "w": 474, "h": 160, "z": 3, "visible": true, "locked": false },
+    { "id": "variants", "x": 372, "y": 996, "w": 474, "h": 136, "z": 4, "visible": true, "locked": false },
+    { "id": "skills", "x": 372, "y": 1144, "w": 474, "h": 430, "z": 5, "visible": true, "locked": false },
+    { "id": "source", "x": 372, "y": 1586, "w": 474, "h": 28, "z": 6, "visible": true, "locked": false }
+  ]
+}

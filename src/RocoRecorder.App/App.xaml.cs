@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using RocoRecorder.Capture;
+using RocoRecorder.Compendium;
 using RocoRecorder.Interop;
 using RocoRecorder.Settings;
 using RocoRecorder.Shell;
@@ -157,6 +158,12 @@ public partial class App : Application
         if (e.Args.Contains("--compendiumtest"))
         {
             RunCompendiumTest(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--themetest") || e.Args.Contains("--layouttest"))
+        {
+            RunThemeLayoutTest(e.Args);
             return;
         }
 
@@ -1118,6 +1125,120 @@ public partial class App : Application
         });
     }
 
+    /// <summary>E1 联调：验证 theme@1 覆盖与 1100 画布 / 980 流式两种布局。</summary>
+    private void RunThemeLayoutTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var option = args.Contains("--themetest") ? "--themetest" : "--layouttest";
+        var index = Array.IndexOf(args, option);
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("theme-layout-test.json");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            ShellWindow? main = null;
+            try
+            {
+                var root = Path.GetDirectoryName(outputPath) ?? Path.GetFullPath(".");
+                var assets = Path.Combine(root, "theme-layout-assets");
+                Directory.CreateDirectory(assets);
+                SettingsStore.DirectoryOverride = Path.Combine(assets, "settings");
+
+                main = new ShellWindow
+                {
+                    Width = 1100,
+                    Height = 760,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                main.Initialize(new AppSettings
+                {
+                    OutputDirectory = assets,
+                    CountdownSeconds = 0,
+                    Fps = 30,
+                });
+                main.Show();
+                await Task.Delay(800);
+                main.SelectCompendiumForTest();
+                await Task.Delay(500);
+                main.UpdateLayout();
+
+                var mode1100 = main.CompendiumLayoutModeForTest;
+                var cards1100 = main.CompendiumLayoutCardCountForTest;
+                var accentDefault = main.CompendiumAccentHexForTest;
+
+                var red = ThemeConfig.Defaults();
+                red.Colors["accent"] = "#FF0000";
+                main.CompendiumApplyThemeForTest(red);
+                main.UpdateLayout();
+                var accentOverride = main.CompendiumAccentHexForTest;
+
+                main.CompendiumApplyThemeForTest(ThemeConfig.Defaults());
+                main.Width = 980;
+                main.Height = 640;
+                await Task.Delay(400);
+                main.UpdateLayout();
+
+                var mode980 = main.CompendiumLayoutModeForTest;
+                var cards980 = main.CompendiumLayoutCardCountForTest;
+                var listWidth980 = main.CompendiumLayoutListWidthForTest;
+
+                var ok = mode1100 == "canvas"
+                         && cards1100 >= 6
+                         && accentDefault.Equals("#6FAF5F", StringComparison.OrdinalIgnoreCase)
+                         && accentOverride.Equals("#FF0000", StringComparison.OrdinalIgnoreCase)
+                         && mode980 == "flow"
+                         && cards980 >= 6
+                         && listWidth980 >= 280
+                         && listWidth980 <= 460;
+
+                result["mode1100"] = mode1100;
+                result["cards1100"] = cards1100;
+                result["accentDefault"] = accentDefault;
+                result["accentOverride"] = accentOverride;
+                result["mode980"] = mode980;
+                result["cards980"] = cards980;
+                result["listWidth980"] = listWidth980;
+                result["ok"] = ok;
+                code = ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                WriteCrash(ex, "theme-layout-test");
+                result["error"] = ex.Message;
+            }
+            finally
+            {
+                try
+                {
+                    main?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                    File.WriteAllText(outputPath,
+                        JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
+            }
+        });
+    }
+
     /// <summary>调试：把主窗口离屏渲染成 PNG，用于人工核对配色与布局。</summary>
     private void RunUiShot(string[] args)
     {
@@ -1127,6 +1248,10 @@ public partial class App : Application
             ? Path.GetFullPath(args[index + 1])
             : Path.GetFullPath("ui-shot.png");
         var screenMode = args.Contains("screen:1");
+        var requestedWidth = args
+            .FirstOrDefault(a => a.StartsWith("width:", StringComparison.OrdinalIgnoreCase))?[6..];
+        var requestedHeight = args
+            .FirstOrDefault(a => a.StartsWith("height:", StringComparison.OrdinalIgnoreCase))?[7..];
 
         Dispatcher.InvokeAsync(async () =>
         {
@@ -1147,6 +1272,14 @@ public partial class App : Application
                     Top = -4000,
                     ShowInTaskbar = false,
                 };
+                if (int.TryParse(requestedWidth, out var shotWidth) && shotWidth >= 900)
+                {
+                    window.Width = shotWidth;
+                }
+                if (int.TryParse(requestedHeight, out var shotHeight) && shotHeight >= 600)
+                {
+                    window.Height = shotHeight;
+                }
                 window.Initialize(settings);
                 window.Show();
                 await Task.Delay(700);

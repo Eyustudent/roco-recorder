@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using RocoRecorder.Capture;
+using RocoRecorder.Compendium;
 using RocoRecorder.Input;
 using RocoRecorder.Settings;
 using RocoRecorder.UI;
@@ -27,6 +28,7 @@ public partial class ShellWindow : Window
     public ShellWindow()
     {
         InitializeComponent();
+        CompendiumTheme.Apply(this, ThemeStore.Load());
 
         // 录制面板仍只负责录制；通知/状态变化由外壳转发给托盘。
         Recorder.PreviewStateChanged += v => PreviewStateChanged?.Invoke(v);
@@ -264,4 +266,16 @@ public partial class ShellWindow : Window
     public string CompendiumMoveSpeciesForTest(int delta) => Compendium.MoveSpeciesForTest(delta);
 
     public void CompendiumScrollToSkillsForTest() => Compendium.ScrollToSkillsForTest();
+
+    public string CompendiumLayoutModeForTest => Compendium.LayoutModeForTest;
+
+    public int CompendiumLayoutCardCountForTest => Compendium.LayoutCardCountForTest;
+
+    public double CompendiumLayoutListWidthForTest => Compendium.LayoutListWidthForTest;
+
+    public string CompendiumAccentHexForTest => Compendium.AccentHexForTest;
+
+    public void CompendiumApplyThemeForTest(ThemeConfig config) => Compendium.ApplyThemeForTest(config);
+
+    public void CompendiumApplyLayoutForTest(CompendiumLayout layout) => Compendium.ApplyLayoutForTest(layout);
 }

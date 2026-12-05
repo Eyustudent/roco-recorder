@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:RocoRecorder.Compendium"
-             Background="#1E1E1E" Foreground="#E6E6E6">
+             Background="{DynamicResource Theme.pageBackground}" Foreground="#E6E6E6">
     <UserControl.Resources>
         <local:IconPathConverter x:Key="IconPathConverter" />
 
@@ -55,23 +55,23 @@
         </Style>
 
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="#E7E7DE" />
+            <Setter Property="Background" Value="{DynamicResource Theme.cardBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.cardBorder}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="18" />
         </Style>
 
         <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#1D1D1B" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.sectionTitle}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="15" />
         </Style>
 
         <Style x:Key="ChipButton" TargetType="Button">
-            <Setter Property="Background" Value="#F2F2EC" />
-            <Setter Property="Foreground" Value="#33332F" />
-            <Setter Property="BorderBrush" Value="#DEDED4" />
+            <Setter Property="Background" Value="{DynamicResource Theme.chipBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.chipText}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.chipBorder}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="Cursor" Value="Hand" />
@@ -100,7 +100,7 @@
         </Style>
 
         <Style x:Key="NavButton" TargetType="Button">
-            <Setter Property="Background" Value="#E8893C" />
+            <Setter Property="Background" Value="{DynamicResource Theme.navBackground}" />
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="18,7" />
@@ -115,7 +115,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D4772A" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Theme.navHover}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -150,337 +150,343 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="16">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="356" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+    <Grid>
+        <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
+            </ScrollViewer.Resources>
 
-        <!-- 左：物种列表（保持深色，与外壳一致） -->
-        <Border Grid.Column="0" Background="#222222" BorderBrush="#333333" BorderThickness="1"
-                CornerRadius="12">
-            <Grid Margin="14">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+            <local:CompendiumCanvas x:Name="CanvasHost" HorizontalAlignment="Stretch" Margin="16">
+                <!-- 左：物种列表（保持深色，与外壳一致） -->
+                <Border x:Name="ListCard"
+                        local:CompendiumCanvas.LayoutId="list"
+                        Background="{DynamicResource Theme.listBackground}"
+                        BorderBrush="{DynamicResource Theme.listBorder}" BorderThickness="1"
+                        CornerRadius="12">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                <StackPanel>
-                    <TextBlock Text="精灵图鉴" FontSize="20" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                    <TextBlock x:Name="CountText" FontSize="10.5" Foreground="#8A8A8A"
-                               Margin="0,4,0,0" TextWrapping="Wrap" />
-                </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="精灵图鉴" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Theme.listText}" />
+                            <TextBlock x:Name="CountText" FontSize="10.5"
+                                       Foreground="{DynamicResource Theme.listSubText}"
+                                       Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
 
-                <Border Grid.Row="1" Background="#1A1A1A" CornerRadius="6" Padding="10,7"
-                        Margin="0,12,0,0">
-                    <TextBlock Text="T12 · 按物种合并，详情内切换形态"
-                               Foreground="#7E7E7E" FontSize="10.5" TextWrapping="Wrap" />
+                        <Border Grid.Row="1" Background="#1A1A1A" CornerRadius="6" Padding="10,7"
+                                Margin="0,12,0,0">
+                            <TextBlock Text="T12 · 按物种合并，详情内切换形态"
+                                       Foreground="#7E7E7E" FontSize="10.5" TextWrapping="Wrap" />
+                        </Border>
+
+                        <ListBox x:Name="SpiritList" Grid.Row="2" Margin="0,10,0,0"
+                                 Background="Transparent" BorderThickness="0"
+                                 Foreground="#E6E6E6"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 VirtualizingPanel.VirtualizationMode="Recycling"
+                                 VirtualizingPanel.ScrollUnit="Pixel"
+                                 SelectionChanged="OnSpiritSelectionChanged">
+                            <ListBox.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBar}" />
+                            </ListBox.Resources>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,2,0,0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Bd" Background="Transparent" CornerRadius="7"
+                                                        Padding="6,5">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#2A2A2A" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#2E3F2E" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Height="52">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="48" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="44" Height="44" CornerRadius="8" Background="#1A1A1A"
+                                                VerticalAlignment="Center">
+                                            <Image Source="{Binding IconPath, Converter={StaticResource IconPathConverter}}"
+                                                   Width="42" Height="42" Stretch="Uniform" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                                       Foreground="{DynamicResource Theme.listText}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="10"
+                                                       Foreground="{DynamicResource Theme.listSubText}" Margin="0,2,0,0"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="{Binding Type1Brush}" CornerRadius="3" Padding="5,1"
+                                                    Margin="0,0,3,0">
+                                                <TextBlock Text="{Binding Type1}" FontSize="9.5" Foreground="White" />
+                                            </Border>
+                                            <Border Background="{Binding Type2Brush}" CornerRadius="3" Padding="5,1"
+                                                    Visibility="{Binding Type2Visibility}">
+                                                <TextBlock Text="{Binding Type2}" FontSize="9.5" Foreground="White" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
                 </Border>
 
-                <ListBox x:Name="SpiritList" Grid.Row="2" Margin="0,10,0,0"
-                         Background="Transparent" BorderThickness="0"
-                         Foreground="#E6E6E6"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         VirtualizingPanel.IsVirtualizing="True"
-                         VirtualizingPanel.VirtualizationMode="Recycling"
-                         VirtualizingPanel.ScrollUnit="Pixel"
-                         SelectionChanged="OnSpiritSelectionChanged">
-                    <ListBox.Resources>
-                        <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBar}" />
-                    </ListBox.Resources>
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="Margin" Value="0,2,0,0" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="7"
-                                                Padding="6,5">
-                                            <ContentPresenter />
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="#2A2A2A" />
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="#2E3F2E" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Height="52">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="48" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Border Width="44" Height="44" CornerRadius="8" Background="#1A1A1A"
-                                        VerticalAlignment="Center">
-                                    <Image Source="{Binding IconPath, Converter={StaticResource IconPathConverter}}"
-                                           Width="42" Height="42" Stretch="Uniform" />
-                                </Border>
-                                <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontSize="13" Foreground="#EFEFEF"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Subtitle}" FontSize="10"
-                                               Foreground="#8D8D8D" Margin="0,2,0,0"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Background="{Binding Type1Brush}" CornerRadius="3" Padding="5,1"
-                                            Margin="0,0,3,0">
-                                        <TextBlock Text="{Binding Type1}" FontSize="9.5" Foreground="White" />
+                <!-- 右：详情（浅色纸卡，布局参考网页版图鉴） -->
+                <Border x:Name="HeroCard" local:CompendiumCanvas.LayoutId="hero"
+                        Background="{DynamicResource Theme.cardBackground}"
+                        BorderBrush="{DynamicResource Theme.cardBorder}" BorderThickness="1"
+                        CornerRadius="14" Padding="20">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 立绘 + 上一个/下一个 -->
+                            <StackPanel Grid.Column="0">
+                                <Grid Width="190" Height="190" HorizontalAlignment="Center">
+                                    <Ellipse Width="180" Height="180" Fill="#F6F7F0" />
+                                    <Image x:Name="DetailIcon" Width="180" Height="180"
+                                           Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <Border Background="#1D1D1B" CornerRadius="5" Padding="8,3"
+                                            HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <TextBlock x:Name="DexBadgeText" Text="NO.001"
+                                                   Foreground="#FFFFFF" FontSize="11.5" FontWeight="SemiBold" />
                                     </Border>
-                                    <Border Background="{Binding Type2Brush}" CornerRadius="3" Padding="5,1"
-                                            Visibility="{Binding Type2Visibility}">
-                                        <TextBlock Text="{Binding Type2}" FontSize="9.5" Foreground="White" />
-                                    </Border>
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                            Margin="0,10,0,0">
+                                    <Button x:Name="PrevBtn" Content="‹ 上一个"
+                                            Style="{StaticResource NavButton}" Click="OnPrevClick" />
+                                    <Button x:Name="NextBtn" Content="下一个 ›"
+                                            Style="{StaticResource NavButton}" Margin="8,0,0,0"
+                                            Click="OnNextClick" />
                                 </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </Border>
+                            </StackPanel>
 
-        <!-- 右：详情（浅色纸卡，布局参考网页版图鉴） -->
-        <Grid Grid.Column="1" Margin="14,0,0,0">
-            <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
-                <ScrollViewer.Resources>
-                    <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
-                </ScrollViewer.Resources>
+                            <!-- 名称 / 属性 -->
+                            <StackPanel Grid.Column="1" Margin="18,0,0,0">
+                                <TextBlock x:Name="FormNameText" FontSize="11.5" Foreground="#7C8A72"
+                                           Margin="0,0,0,1" />
+                                <TextBlock x:Name="NameText" FontSize="30" FontWeight="Bold"
+                                           Foreground="{DynamicResource Theme.textPrimary}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="NameEnText" FontSize="12" Foreground="{DynamicResource Theme.textSecondary}"
+                                           Margin="0,1,0,0" />
+                                <TextBlock x:Name="DexText" FontSize="10.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                           Margin="0,5,0,0" />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <StackPanel x:Name="TypesPanel" Orientation="Horizontal" />
+                                </StackPanel>
+                                <TextBlock x:Name="SpeciesRefText" FontSize="10.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                           Margin="0,5,0,0" />
+                                <TextBlock x:Name="AliasText" FontSize="10.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                           Margin="0,6,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
 
-                <StackPanel x:Name="DetailPanel" MaxWidth="1000">
-                    <Border Background="#FFFFFF" BorderBrush="#E7E7DE" BorderThickness="1"
-                            CornerRadius="14" Padding="20">
-                        <StackPanel>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="200" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="DescriptionText" FontSize="12.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                   TextWrapping="Wrap" LineHeight="21" MaxWidth="440"
+                                   Margin="0,12,0,2" />
 
-                                <!-- 立绘 + 上一个/下一个 -->
-                                <StackPanel Grid.Column="0">
-                                    <Grid Width="190" Height="190" HorizontalAlignment="Center">
-                                        <Ellipse Width="180" Height="180" Fill="#F6F7F0" />
-                                        <Image x:Name="DetailIcon" Width="180" Height="180"
-                                               Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                                        <Border Background="#1D1D1B" CornerRadius="5" Padding="8,3"
-                                                HorizontalAlignment="Left" VerticalAlignment="Top">
-                                            <TextBlock x:Name="DexBadgeText" Text="NO.001"
-                                                       Foreground="#FFFFFF" FontSize="11.5" FontWeight="SemiBold" />
-                                        </Border>
+                        <Grid Height="290" Margin="0,2,0,0">
+                            <local:StatRadar x:Name="Radar" Height="290" MaxWidth="440"
+                                             HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                    Margin="0,0,2,0">
+                            <TextBlock Text="总种族值" Foreground="{DynamicResource Theme.textSecondary}" FontSize="10.5"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Border Background="#1D1D1B" CornerRadius="6" Padding="10,3">
+                                <TextBlock x:Name="StatTotalText" Text="—"
+                                           Foreground="#FFFFFF" FontSize="17"
+                                           FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 特性 -->
+                <Border x:Name="AbilitiesCard" local:CompendiumCanvas.LayoutId="abilities"
+                        Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Width="4" Height="16" Background="{DynamicResource Theme.accent}" CornerRadius="2" />
+                            <TextBlock Text="特性" Style="{StaticResource SectionTitle}"
+                                       Margin="9,0,0,0" />
+                        </StackPanel>
+                        <StackPanel x:Name="AbilitiesHost" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 进化链 -->
+                <Border x:Name="EvolutionCard" local:CompendiumCanvas.LayoutId="evolution"
+                        Style="{StaticResource Card}" Visibility="Collapsed">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Width="4" Height="16" Background="{DynamicResource Theme.accent}" CornerRadius="2" />
+                            <TextBlock Text="进化链" Style="{StaticResource SectionTitle}"
+                                       Margin="9,0,0,0" />
+                            <TextBlock Text="点击形态跳转" FontSize="10.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                       VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <WrapPanel x:Name="EvolutionPanel" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 形态 -->
+                <Border x:Name="VariantsCard" local:CompendiumCanvas.LayoutId="variants"
+                        Style="{StaticResource Card}" Visibility="Collapsed">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Width="4" Height="16" Background="{DynamicResource Theme.accent}" CornerRadius="2" />
+                            <TextBlock Text="形态 / 变体" Style="{StaticResource SectionTitle}"
+                                       Margin="9,0,0,0" />
+                            <TextBlock Text="同一物种的不同形态" FontSize="10.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                       VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <WrapPanel x:Name="VariantsPanel" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 技能池 -->
+                <Border x:Name="SkillsCard" local:CompendiumCanvas.LayoutId="skills"
+                        Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Width="4" Height="16" Background="{DynamicResource Theme.accent}" CornerRadius="2" />
+                            <TextBlock Text="技能池" Style="{StaticResource SectionTitle}"
+                                       Margin="9,0,0,0" />
+                            <TextBlock x:Name="SkillCountText" FontSize="10.5" Foreground="{DynamicResource Theme.textSecondary}"
+                                       VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </StackPanel>
+
+                        <Grid Background="#F3F3ED" Height="30">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1.4*" />
+                                <ColumnDefinition Width="0.9*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="技能" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="1" Text="属性" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="2" Text="类别" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="3" Text="威力" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="4" Text="耗能" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="5" Text="命中" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="6" Text="方式" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                            <TextBlock Grid.Column="7" Text="等级" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
+                        </Grid>
+
+                        <ListView x:Name="SkillsList" Height="310"
+                                  Background="{DynamicResource Theme.cardBackground}"
+                                  BorderBrush="{DynamicResource Theme.cardBorder}" BorderThickness="1"
+                                  Foreground="#3A3A35"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ListView.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
+                            </ListView.Resources>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListViewItem">
+                                                <Border x:Name="Bd" Background="Transparent"
+                                                        BorderBrush="#F1F1EA" BorderThickness="0,0,0,1"
+                                                        Padding="0">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#F8F8F3" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Height="26" Background="Transparent">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="1.4*" />
+                                            <ColumnDefinition Width="0.9*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Skill.Name}" Margin="10,0,0,0"
+                                                   VerticalAlignment="Center" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Skill.Type, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Skill.Category, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Skill.Power, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Skill.Cost, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="5" Text="{Binding Skill.Accuracy, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="6" Text="{Binding MethodLabel}" VerticalAlignment="Center" FontSize="11.5" />
+                                        <TextBlock Grid.Column="7" Text="{Binding LevelLabel}" VerticalAlignment="Center" FontSize="11.5" />
                                     </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
 
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
-                                                Margin="0,10,0,0">
-                                        <Button x:Name="PrevBtn" Content="‹ 上一个"
-                                                Style="{StaticResource NavButton}" Click="OnPrevClick" />
-                                        <Button x:Name="NextBtn" Content="下一个 ›"
-                                                Style="{StaticResource NavButton}" Margin="8,0,0,0"
-                                                Click="OnNextClick" />
-                                    </StackPanel>
-                                </StackPanel>
+                <TextBlock x:Name="SourceText" local:CompendiumCanvas.LayoutId="source"
+                           FontSize="10" Foreground="{DynamicResource Theme.textSecondary}"
+                           Margin="2,0,0,0" TextWrapping="Wrap" />
+            </local:CompendiumCanvas>
+        </ScrollViewer>
 
-                                <!-- 名称 / 属性 -->
-                                <StackPanel Grid.Column="1" Margin="18,0,0,0">
-                                    <TextBlock x:Name="FormNameText" FontSize="11.5" Foreground="#7C8A72"
-                                               Margin="0,0,0,1" />
-                                    <TextBlock x:Name="NameText" FontSize="30" FontWeight="Bold"
-                                               Foreground="#191917" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="NameEnText" FontSize="12" Foreground="#96968D"
-                                               Margin="0,1,0,0" />
-                                    <TextBlock x:Name="DexText" FontSize="10.5" Foreground="#9A9A91"
-                                               Margin="0,5,0,0" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <StackPanel x:Name="TypesPanel" Orientation="Horizontal" />
-                                    </StackPanel>
-                                    <TextBlock x:Name="SpeciesRefText" FontSize="10.5" Foreground="#7C7C73"
-                                               Margin="0,5,0,0" />
-                                    <TextBlock x:Name="AliasText" FontSize="10.5" Foreground="#8A8A80"
-                                               Margin="0,6,0,0" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock x:Name="DescriptionText" FontSize="12.5" Foreground="#5F5F57"
-                                       TextWrapping="Wrap" LineHeight="21" MaxWidth="440"
-                                       Margin="0,12,0,2" />
-
-                            <Grid Height="290" Margin="0,2,0,0">
-                                <local:StatRadar x:Name="Radar" Height="290" MaxWidth="440"
-                                                 HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                        Margin="0,0,2,0">
-                                <TextBlock Text="总种族值" Foreground="#8A8A80" FontSize="10.5"
-                                           VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <Border Background="#1D1D1B" CornerRadius="6" Padding="10,3">
-                                    <TextBlock x:Name="StatTotalText" Text="—"
-                                               Foreground="#FFFFFF" FontSize="17"
-                                               FontWeight="SemiBold" />
-                                </Border>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 特性 -->
-                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <Border Width="4" Height="16" Background="#6FAF5F" CornerRadius="2" />
-                                <TextBlock Text="特性" Style="{StaticResource SectionTitle}"
-                                           Margin="9,0,0,0" />
-                            </StackPanel>
-                            <StackPanel x:Name="AbilitiesHost" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 进化链 -->
-                    <Border x:Name="EvolutionCard" Style="{StaticResource Card}" Margin="0,12,0,0"
-                            Visibility="Collapsed">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <Border Width="4" Height="16" Background="#6FAF5F" CornerRadius="2" />
-                                <TextBlock Text="进化链" Style="{StaticResource SectionTitle}"
-                                           Margin="9,0,0,0" />
-                                <TextBlock Text="点击形态跳转" FontSize="10.5" Foreground="#A0A097"
-                                           VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </StackPanel>
-                            <WrapPanel x:Name="EvolutionPanel" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 形态 -->
-                    <Border x:Name="VariantsCard" Style="{StaticResource Card}" Margin="0,12,0,0"
-                            Visibility="Collapsed">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <Border Width="4" Height="16" Background="#6FAF5F" CornerRadius="2" />
-                                <TextBlock Text="形态 / 变体" Style="{StaticResource SectionTitle}"
-                                           Margin="9,0,0,0" />
-                                <TextBlock Text="同一物种的不同形态" FontSize="10.5" Foreground="#A0A097"
-                                           VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </StackPanel>
-                            <WrapPanel x:Name="VariantsPanel" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 技能池 -->
-                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <Border Width="4" Height="16" Background="#6FAF5F" CornerRadius="2" />
-                                <TextBlock Text="技能池" Style="{StaticResource SectionTitle}"
-                                           Margin="9,0,0,0" />
-                                <TextBlock x:Name="SkillCountText" FontSize="10.5" Foreground="#A0A097"
-                                           VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </StackPanel>
-
-                            <Grid Background="#F3F3ED" Height="30">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="1.4*" />
-                                    <ColumnDefinition Width="0.9*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="技能" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="1" Text="属性" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="2" Text="类别" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="3" Text="威力" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="4" Text="耗能" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="5" Text="命中" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="6" Text="方式" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                                <TextBlock Grid.Column="7" Text="等级" VerticalAlignment="Center" FontSize="10.5" Foreground="#7C7C73" />
-                            </Grid>
-
-                            <ListView x:Name="SkillsList" Height="310"
-                                      Background="#FFFFFF" BorderBrush="#E7E7DE" BorderThickness="1"
-                                      Foreground="#3A3A35"
-                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                      VirtualizingPanel.IsVirtualizing="True"
-                                      VirtualizingPanel.VirtualizationMode="Recycling">
-                                <ListView.Resources>
-                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource LightScrollBar}" />
-                                </ListView.Resources>
-                                <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem">
-                                        <Setter Property="Padding" Value="0" />
-                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListViewItem">
-                                                    <Border x:Name="Bd" Background="Transparent"
-                                                            BorderBrush="#F1F1EA" BorderThickness="0,0,0,1"
-                                                            Padding="0">
-                                                        <ContentPresenter />
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="Background" Value="#F8F8F3" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </ListView.ItemContainerStyle>
-                                <ListView.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Height="26" Background="Transparent">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="2*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="1.4*" />
-                                                <ColumnDefinition Width="0.9*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding Skill.Name}" Margin="10,0,0,0"
-                                                       VerticalAlignment="Center" FontSize="11.5" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Skill.Type, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Skill.Category, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                            <TextBlock Grid.Column="3" Text="{Binding Skill.Power, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                            <TextBlock Grid.Column="4" Text="{Binding Skill.Cost, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                            <TextBlock Grid.Column="5" Text="{Binding Skill.Accuracy, TargetNullValue=—}" VerticalAlignment="Center" FontSize="11.5" />
-                                            <TextBlock Grid.Column="6" Text="{Binding MethodLabel}" VerticalAlignment="Center" FontSize="11.5" />
-                                            <TextBlock Grid.Column="7" Text="{Binding LevelLabel}" VerticalAlignment="Center" FontSize="11.5" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock x:Name="SourceText" FontSize="10" Foreground="#9A9A91"
-                               Margin="2,12,0,18" TextWrapping="Wrap" />
-                </StackPanel>
-            </ScrollViewer>
-
-            <StackPanel x:Name="EmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center"
-                        MaxWidth="520" Visibility="Collapsed">
-                <TextBlock Text="图鉴数据不可用" FontSize="22" FontWeight="SemiBold"
-                           Foreground="#1D1D1B" HorizontalAlignment="Center" />
-                <TextBlock x:Name="EmptyStatusText" Foreground="#6E6E68" TextWrapping="Wrap"
-                           TextAlignment="Center" Margin="0,10,0,0" />
-            </StackPanel>
-        </Grid>
+        <StackPanel x:Name="EmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    MaxWidth="520" Visibility="Collapsed">
+            <TextBlock Text="图鉴数据不可用" FontSize="22" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Theme.textPrimary}" HorizontalAlignment="Center" />
+            <TextBlock x:Name="EmptyStatusText" Foreground="{DynamicResource Theme.textSecondary}" TextWrapping="Wrap"
+                       TextAlignment="Center" Margin="0,10,0,0" />
+        </StackPanel>
     </Grid>
 </UserControl>
