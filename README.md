@@ -1,8 +1,8 @@
 # RocoRecorder · 洛克王国世界录屏与图鉴
 
-窗口 / 整屏录制工具：Windows Graphics Capture + GDI 回退捕获，WASAPI 系统声音，FFmpeg 编码（MKV 录制 → 停止后转 MP4）；并内置精灵图鉴，支持按物种浏览与形态切换。
+窗口 / 整屏录制工具：Windows Graphics Capture + GDI 回退捕获，WASAPI 系统声音，FFmpeg 编码（MKV 录制 → 停止后转 MP4）；并内置精灵图鉴，支持检索、技能、克制、对比、收藏与最近查看。
 
-对应《洛克王国世界 · 赛后复盘工具》阶段一（录屏模块，T0–T10）与阶段二（精灵图鉴，T12）。
+对应《洛克王国世界 · 赛后复盘工具》阶段一（录屏模块，T0–T10）与阶段二（精灵图鉴，T12–T14，v0.2.0）。
 
 ![主窗口](docs/images/main-window.png)
 
@@ -17,7 +17,12 @@
 - **磁盘守护**：开始前剩余空间 < 2 GB 警告、< 1 GB 拒绝；录制中 < 1 GB 自动停止并保存。
 - **命名规则**：`{进程名}_{yyyyMMdd_HHmmss}.mp4`，同名自动追加 `_2`…`_999`。
 - **可配置**：保存目录、分辨率（原始/1080p/720p/480p，只缩小不放大）、帧率（30/60/120）、码率（500–100000 kbps）、提示音、托盘通知、关闭到托盘。
-- **内置图鉴**：随程序附带 `compendium@1` 数据包（466 物种 / 621 形态 / 579 技能），初始为整宽物种列表（支持名称/编号/属性筛选），点击精灵进入整宽详情：大立绘、六边形能力雷达、总种族值、特性、进化链、形态与技能池；不联网、无导入 UI。
+- **内置图鉴**：随程序附带 `compendium@1` 数据包（466 物种 / 621 形态 / 579 技能 / 30,739 条学习关系），不联网、无导入 UI。
+  - 精灵：名称/编号/别名/形态名搜索，18 属性筛选，编号/名称/种族值排序；详情含立绘、六边形雷达、种族值、特性、进化链、形态、技能池。
+  - 技能：579 条技能列表，名称/描述搜索与属性/类别筛选；详情反查可学习精灵，并可跳转到精灵详情。
+  - 属性：18×18 单系克制矩阵，支持攻击/防守视角，数据来源 BiliWiki 并标注抓取日期。
+  - 对比：勾选 2–4 只精灵对比种族值、特性、共同/独有技能，可固定基准列。
+  - 收藏/最近：精灵与技能收藏、三档分组、最近查看 20 条；本地保存到 `%LOCALAPPDATA%\RocoRecorder\favorites.json`。
 
 ![图鉴](docs/images/compendium.png)
 
@@ -43,23 +48,43 @@ dotnet build .\RocoRecorder.sln -c Debug
 
 首次构建需要能访问 NuGet（项目仅用框架自带库，无第三方包）。
 
-## 发布（单文件）
+## 发布（便携版）
 
 ```powershell
 dotnet publish .\src\RocoRecorder.App\RocoRecorder.App.csproj -c Release -r win-x64 `
   --self-contained true -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-  -p:DebugType=None -p:DebugSymbols=false -o .\dist\publish
+  -p:IncludeNativeLibrariesForSelfExtract=false -p:EnableCompressionInSingleFile=true `
+  -p:DebugType=None -p:DebugSymbols=false -o .\dist\RocoRecorder-v0.2.0-win-x64
 ```
 
-产物为单个 `RocoRecorder.exe`（约 78 MB），外加 `data\compendium.json` 与 `data\icons\`（图鉴数据，约 32 MB，必须与 exe 同目录）。首次运行会把运行时解压到 `%TEMP%\.net\RocoRecorder`。
+发布目录结构：
+
+```
+RocoRecorder-v0.2.0-win-x64\
+  RocoRecorder.exe
+  D3DCompiler_47_cor3.dll
+  PenImc_cor3.dll
+  PresentationNative_cor3.dll
+  vcruntime140_cor3.dll
+  wpfgfx_cor3.dll
+  VERSION.txt
+  data\compendium.json
+  data\icons\*.png
+  ui\theme.json
+  ui\layout.json
+  SHA256SUMS.txt
+```
+
+主程序单文件约 74 MB，另带 5 个 WPF 原生 DLL（约 8 MB）；`data\` 约 34 MB，必须与 exe 同目录。整个目录约 113 MB，`dist\RocoRecorder-v0.2.0-win-x64.zip` 为分发压缩包，要求 ≤ 150 MB。原生 DLL 不打包进 exe，因此启动时不会解压到 `%TEMP%`，避免临时目录受限的机器无法启动。
 
 ## 使用
 
 1. 启动后托盘常驻；选择窗口或勾选「录全屏」→「开始预览」确认画面。
 2. `F9` 开始录制（倒计时可选），`F10` 停止；也可用主窗口/托盘菜单的按钮。
 3. 录制中可最小化到托盘；停止后自动转 MP4 并写入保存目录（默认 `视频\洛克王国复盘`）。
-4. 左侧导航切到「图鉴」默认显示物种列表，可按名称/编号搜索或按属性筛选；点击精灵进入详情，点「← 返回图鉴」回到列表，详情内可切换形态、点进化链跳转。
+4. 左侧导航切到「图鉴」默认显示物种列表：搜索、属性/收藏/最近查看筛选、排序；点击精灵进入详情，点「← 返回图鉴」回到列表。
+5. 顶部页签切换「精灵 / 技能 / 属性 / 对比」；技能详情可反查学习者，属性页可切换攻防视角，对比页最多选择 4 只。
+6. 行尾 ☆ 收藏精灵/技能，详情页可切换到「默认 / 主力 / 素材」分组；打开详情会自动写入最近查看。
 
 ## 自检命令（开发用）
 
@@ -73,8 +98,8 @@ dotnet publish .\src\RocoRecorder.App\RocoRecorder.App.csproj -c Release -r win-
 | `RocoRecorder.exe --hotkeyprobe <json>` | 热键注册与冲突检测 |
 | `RocoRecorder.exe --selftest <json> [hwnd\|monitor]` | 捕获链路自检（WGC/GDI 回退、完整性） |
 | `RocoRecorder.exe --navtest <json>` | 导航/托盘链路自检（默认录制页、图鉴切换、数据版本） |
-| `RocoRecorder.exe --compendiumtest <json>` | 图鉴数据包自检（加载耗时、物种/形态/技能、详情与变体切换） |
-| `RocoRecorder.exe --uinshot <png> [screen:1] [compendium:1] [skills:1]` | 主窗口/图鉴离屏渲染截图 |
+| `RocoRecorder.exe --compendiumtest <json>` | 图鉴自检（数据包、检索/排序、技能、克制矩阵、对比、收藏/最近查看） |
+| `RocoRecorder.exe --uinshot <png> [screen:1] [compendium:1] [tab:spirits] [tab:skills] [tab:types] [tab:compare] [favorites:1] [skillfavorites:1]` | 主窗口/图鉴离屏渲染截图 |
 | `RocoRecorder.exe --settingsshot <png>` | 设置页离屏渲染截图 |
 
 日志：`%LOCALAPPDATA%\RocoRecorder\capture.log`（不可写时回退 exe 目录 / 临时目录）。
@@ -97,7 +122,7 @@ docs/                          技术方案、实施记录、需求分析
 
 - [技术方案](docs/阶段一-录屏模块-技术方案.md)
 - [实施记录（T0–T11，含验收数据）](docs/阶段一-实施记录.md)
-- [阶段二实施记录（T12 数据包与图鉴）](docs/阶段二-实施记录.md)
+- [阶段二实施记录（T12–T14 数据包、图鉴、对比、收藏与打包）](docs/阶段二-实施记录.md)
 - [阶段二需求分析](docs/阶段二-精灵图鉴-需求分析.md)
 - [Studio UI 编辑器需求分析（重构 v0.3）](docs/UI编辑器-需求分析.md)
 - [需求分析](docs/洛克王国世界-赛后复盘工具-需求分析.md)
@@ -106,8 +131,10 @@ docs/                          技术方案、实施记录、需求分析
 
 - 全屏独占的 D3D 游戏无法捕获（窗口与整屏模式相同），请使用无边框窗口/窗口化。
 - 低完整性进程（如受限环境）下 WGC 会失败并回退 GDI，帧率约 30 fps。
-- 图鉴数据为 2026-12-05 官方快照（466 物种 / 621 形态 / 579 技能）；属性克制表与技能/特性组合筛选留待 T13。
-- 单文件版必须把 `data\` 与 `RocoRecorder.exe` 放在同一目录；受限环境下还需保证解压目录可写（或设置 `DOTNET_BUNDLE_EXTRACT_BASE_DIR`）。
+- 图鉴数据为 2026-12-05 官方快照（466 物种 / 621 形态 / 579 技能）；克制矩阵为 BiliWiki 单系倍率，双属性组合未做计算器。
+- 收藏/最近查看只保存在本机当前用户，不做云同步；收藏分组固定为「默认 / 主力 / 素材」。
+- 发布包未做代码签名，首次运行可能触发 Windows SmartScreen；FFmpeg 仍需用户自行安装或放入 `tools\ffmpeg.exe`。
+- 便携版必须把 `data\`、`ui\` 与 `RocoRecorder.exe` 放在同一目录；5 个原生 DLL 也不能单独删除或移动。
 - 大分辨率源 + 高帧率 + 缩放同时使用时，编码管道吞吐可能不足（输出帧率仍稳定，源帧会重复）；建议 1080p 源用 60 fps，或整屏用 30 fps。
 
 ## 许可

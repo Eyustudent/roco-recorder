@@ -12,12 +12,12 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>RocoRecorder</AssemblyName>
     <RootNamespace>RocoRecorder</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Product>洛克王国世界 录屏</Product>
-    <AssemblyTitle>RocoRecorder · 洛克王国世界录屏</AssemblyTitle>
+    <Product>洛克王国世界 录屏与图鉴</Product>
+    <AssemblyTitle>RocoRecorder · 洛克王国世界录屏与图鉴</AssemblyTitle>
     <Company>RocoRecorder</Company>
-    <Description>窗口/整屏录制工具：WGC/GDI 捕获 + WASAPI 系统声音 + FFmpeg 编码，并为精灵图鉴预留外壳</Description>
+    <Description>窗口/整屏录制工具 + 本地精灵图鉴：WGC/GDI 捕获、WASAPI 系统声音、FFmpeg 编码、检索/对比/收藏</Description>
     <Copyright>© 2026 RocoRecorder</Copyright>
   </PropertyGroup>
 
