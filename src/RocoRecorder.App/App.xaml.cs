@@ -1095,6 +1095,16 @@ public partial class App : Application
                 var typesTab = main.CompendiumShowTabForTest("types");
                 var typePlaceholder = main.CompendiumTypePlaceholderForTest;
                 var typeBadges = main.CompendiumTypeBadgeCountForTest;
+                var typeView = main.CompendiumTypeViewForTest;
+                var typeRows = main.CompendiumTypeMatrixRowCountForTest;
+                var typeCells = main.CompendiumTypeMatrixCellCountForTest;
+                var wuVsNormal = main.CompendiumTypeMultiplierForTest("武", "普通");
+                var normalVsWu = main.CompendiumTypeMultiplierForTest("普通", "武");
+                var waterVsFire = main.CompendiumTypeMultiplierForTest("水", "火");
+                var fireVsWater = main.CompendiumTypeMultiplierForTest("火", "水");
+                var defenseView = main.CompendiumSetTypeViewForTest("defense");
+                var defenseCells = main.CompendiumTypeMatrixCellCountForTest;
+                var attackView = main.CompendiumSetTypeViewForTest("attack");
                 main.CompendiumShowTabForTest("spirits");
                 var clearedCount = main.CompendiumClearFiltersForTest();
 
@@ -1135,8 +1145,18 @@ public partial class App : Application
                          && reopenedSkillPage == firstSkillName
                          && reopenedSkillMode == "detail"
                          && typesTab == "types"
-                         && typePlaceholder.Length > 0
+                         && typePlaceholder.Length == 0
                          && typeBadges == 18
+                         && typeView == "attack"
+                         && typeRows == 18
+                         && typeCells == 324
+                         && wuVsNormal == "2"
+                         && normalVsWu == "1"
+                         && waterVsFire == "2"
+                         && fireVsWater == "0.5"
+                         && defenseView == "defense"
+                         && defenseCells == 324
+                         && attackView == "attack"
                          && clearedCount == 466;
 
                 result["species"] = species;
@@ -1177,6 +1197,16 @@ public partial class App : Application
                 result["typesTab"] = typesTab;
                 result["typePlaceholder"] = typePlaceholder;
                 result["typeBadges"] = typeBadges;
+                result["typeView"] = typeView;
+                result["typeRows"] = typeRows;
+                result["typeCells"] = typeCells;
+                result["wuVsNormal"] = wuVsNormal;
+                result["normalVsWu"] = normalVsWu;
+                result["waterVsFire"] = waterVsFire;
+                result["fireVsWater"] = fireVsWater;
+                result["defenseView"] = defenseView;
+                result["defenseCells"] = defenseCells;
+                result["attackView"] = attackView;
                 result["clearedCount"] = clearedCount;
                 result["ok"] = ok;
                 code = ok ? 0 : 1;
@@ -1406,6 +1436,14 @@ public partial class App : Application
                     {
                         window.CompendiumOpenFirstSkillForTest();
                         await Task.Delay(500);
+                    }
+
+                    var typeViewArg = args.FirstOrDefault(a =>
+                        a.StartsWith("typeview:", StringComparison.OrdinalIgnoreCase));
+                    if (typeViewArg is not null)
+                    {
+                        window.CompendiumSetTypeViewForTest(typeViewArg[9..]);
+                        await Task.Delay(400);
                     }
                 }
 

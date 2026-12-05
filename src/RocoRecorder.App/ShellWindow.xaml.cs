@@ -319,6 +319,17 @@ public partial class ShellWindow : Window
 
     public int CompendiumTypeBadgeCountForTest => Compendium.TypeBadgeCountForTest;
 
+    public string CompendiumTypeViewForTest => Compendium.TypeViewForTest;
+
+    public int CompendiumTypeMatrixRowCountForTest => Compendium.TypeMatrixRowCountForTest;
+
+    public int CompendiumTypeMatrixCellCountForTest => Compendium.TypeMatrixCellCountForTest;
+
+    public string CompendiumTypeMultiplierForTest(string attacker, string defender) =>
+        Compendium.TypeMultiplierForTest(attacker, defender);
+
+    public string CompendiumSetTypeViewForTest(string view) => Compendium.SetTypeViewForTest(view);
+
     public string CompendiumLayoutModeForTest => Compendium.LayoutModeForTest;
 
     public int CompendiumLayoutCardCountForTest => Compendium.LayoutCardCountForTest;

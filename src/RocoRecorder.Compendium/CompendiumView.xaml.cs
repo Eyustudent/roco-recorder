@@ -20,6 +20,9 @@ public partial class CompendiumView : UserControl
     private bool _suppressFilterEvent;
     private bool _suppressSkillFilterEvent;
     private string? _returnToSkillId;
+    private string _typeView = "attack";
+    private int _typeRowCount;
+    private readonly Dictionary<(string Row, string Column), TextBlock> _typeCells = [];
 
     private CompendiumSnapshot _snapshot = new(null, "未加载", null);
     private CompendiumCatalog? _catalog;
@@ -360,7 +363,7 @@ public partial class CompendiumView : UserControl
 
         BuildTypeFilter();
         BuildSkillCatalog();
-        BuildTypeBadges();
+        BuildTypeMatrix();
         ApplyFilter();
         ShowPage("list");
         ShowTab("spirits");
@@ -458,25 +461,197 @@ public partial class CompendiumView : UserControl
         _suppressSkillFilterEvent = false;
     }
 
-    private void BuildTypeBadges()
+    private void BuildTypeMatrix()
     {
-        TypeBadgePanel.Children.Clear();
-        foreach (var type in CanonicalTypes)
+        TypeMatrixHost.Children.Clear();
+        TypeMatrixHost.RowDefinitions.Clear();
+        TypeMatrixHost.ColumnDefinitions.Clear();
+        _typeCells.Clear();
+        _typeRowCount = 0;
+
+        var chart = _snapshot.Package?.TypeChart?.Attack;
+        if (chart is not { Count: > 0 } ||
+            !CanonicalTypes.All(type => chart.ContainsKey(type)))
         {
-            TypeBadgePanel.Children.Add(new Border
+            TypeMatrixScroll.Visibility = Visibility.Collapsed;
+            TypeEmptyPanel.Visibility = Visibility.Visible;
+            TypeDataStatusText.Text = chart is { Count: > 0 }
+                ? $"typeChart 数据不完整（{chart.Count} 个攻击属性），为避免误导，本页不展示残缺矩阵。"
+                : "compendium.json 的 typeChart 为空。为避免误导，本页不展示猜测倍率。";
+            TypeSourceText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        TypeMatrixScroll.Visibility = Visibility.Visible;
+        TypeEmptyPanel.Visibility = Visibility.Collapsed;
+        TypeSourceText.Visibility = Visibility.Visible;
+
+        var defenseView = _typeView == "defense";
+        TypeMatrixHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+        foreach (var _ in CanonicalTypes)
+        {
+            TypeMatrixHost.ColumnDefinitions.Add(new ColumnDefinition
             {
-                Background = TypePalette.Brush(type),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(10, 3, 10, 3),
-                Margin = new Thickness(0, 0, 6, 6),
-                Child = new TextBlock { Text = type, FontSize = 11, Foreground = Brushes.White },
+                Width = new GridLength(1, GridUnitType.Star),
             });
         }
 
-        var chartCount = _snapshot.Package?.TypeChart?.Attack?.Count ?? 0;
-        TypeDataStatusText.Text = chartCount == 0
-            ? "compendium.json 的 typeChart 为空。为避免误导，本页不展示猜测倍率。"
-            : $"检测到 typeChart（{chartCount} 个攻击属性），但 T13.3 矩阵尚未实现，本页仍为占位。";
+        TypeMatrixHost.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
+        foreach (var _ in CanonicalTypes)
+        {
+            TypeMatrixHost.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26) });
+        }
+
+        AddTypeCell(CreateTypeCorner(defenseView ? "守＼攻" : "攻＼守"), 0, 0);
+
+        for (var index = 0; index < CanonicalTypes.Length; index++)
+        {
+            AddTypeCell(CreateTypeHeader(CanonicalTypes[index], isRow: false), 0, index + 1);
+            AddTypeCell(CreateTypeHeader(CanonicalTypes[index], isRow: true), index + 1, 0);
+        }
+
+        for (var row = 0; row < CanonicalTypes.Length; row++)
+        {
+            var rowType = CanonicalTypes[row];
+            for (var column = 0; column < CanonicalTypes.Length; column++)
+            {
+                var columnType = CanonicalTypes[column];
+                var attacker = defenseView ? columnType : rowType;
+                var defender = defenseView ? rowType : columnType;
+                var multiplier = chart.TryGetValue(attacker, out var attackRow) &&
+                                 attackRow is not null &&
+                                 attackRow.TryGetValue(defender, out var value)
+                    ? value
+                    : 1d;
+                var cell = CreateTypeValueCell(attacker, defender, multiplier);
+                AddTypeCell(cell, row + 1, column + 1);
+                _typeCells[(rowType, columnType)] = cell;
+            }
+        }
+
+        _typeRowCount = CanonicalTypes.Length;
+        UpdateTypeViewButtons();
+    }
+
+    private void AddTypeCell(UIElement element, int row, int column)
+    {
+        Grid.SetRow(element, row);
+        Grid.SetColumn(element, column);
+        TypeMatrixHost.Children.Add(element);
+    }
+
+    private static Border CreateTypeCorner(string text)
+    {
+        return new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30)),
+            BorderThickness = new Thickness(0.5),
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 9,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    private static Border CreateTypeHeader(string type, bool isRow)
+    {
+        var brush = TypePalette.Brush(type);
+        return new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2C)),
+            BorderThickness = new Thickness(0.5),
+            ToolTip = isRow ? $"行：{type}" : $"列：{type}",
+            Child = new TextBlock
+            {
+                Text = type,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = brush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    private static TextBlock CreateTypeValueCell(string attacker, string defender, double multiplier)
+    {
+        var (text, background, foreground) = multiplier switch
+        {
+            >= 2 => ("2", new SolidColorBrush(Color.FromRgb(0x3A, 0x20, 0x20)),
+                new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x9B))),
+            <= 0.5 => ("0.5", new SolidColorBrush(Color.FromRgb(0x1E, 0x30, 0x24)),
+                new SolidColorBrush(Color.FromRgb(0x84, 0xD6, 0xA0))),
+            _ => ("1", new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)),
+                new SolidColorBrush(Color.FromRgb(0x6E, 0x6E, 0x6E))),
+        };
+
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = 9.5,
+            Background = background,
+            Foreground = foreground,
+            TextAlignment = TextAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0, 6, 0, 0),
+            Margin = new Thickness(0.5),
+            ToolTip = $"{attacker} → {defender}：×{FormatMultiplier(multiplier)}",
+        };
+    }
+
+    private static string FormatMultiplier(double value) =>
+        value == Math.Floor(value) ? value.ToString("0") : value.ToString("0.0#");
+
+    private void UpdateTypeViewButtons()
+    {
+        var defenseView = _typeView == "defense";
+        SetTabActive(AttackViewBtn, !defenseView);
+        SetTabActive(DefenseViewBtn, defenseView);
+        TypeViewHint.Text = defenseView
+            ? "行=防守方，列=攻击方；数值为攻击方打防守方的倍率"
+            : "行=攻击方，列=防守方；数值为攻击方打防守方的倍率";
+    }
+
+    private void OnTypeViewClick(object sender, RoutedEventArgs e)
+    {
+        var view = sender is FrameworkElement { Name: "DefenseViewBtn" } ? "defense" : "attack";
+        if (string.Equals(_typeView, view, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _typeView = view;
+        BuildTypeMatrix();
+    }
+
+    public string TypeViewForTest => _typeView;
+
+    public int TypeMatrixRowCountForTest => _typeRowCount;
+
+    public int TypeMatrixCellCountForTest => _typeCells.Count;
+
+    public string TypeMultiplierForTest(string attacker, string defender)
+    {
+        var chart = _snapshot.Package?.TypeChart?.Attack;
+        var value = chart is not null && chart.TryGetValue(attacker, out var row) &&
+                    row.TryGetValue(defender, out var found)
+            ? found
+            : 1d;
+        return FormatMultiplier(value);
+    }
+
+    public string SetTypeViewForTest(string view)
+    {
+        _typeView = string.Equals(view, "defense", StringComparison.OrdinalIgnoreCase) ? "defense" : "attack";
+        BuildTypeMatrix();
+        return _typeView;
     }
 
     private static readonly string[] CanonicalTypes =
@@ -664,6 +839,11 @@ public partial class CompendiumView : UserControl
         }
         else if (_tab == "types")
         {
+            if (_typeCells.Count == 0)
+            {
+                BuildTypeMatrix();
+            }
+
             TypeScroll.ScrollToTop();
         }
         else
@@ -975,9 +1155,10 @@ public partial class CompendiumView : UserControl
 
     public int TotalSpiritCountForTest => _rows.Count;
 
-    public string TypePlaceholderForTest => TypeDataStatusText.Text;
+    public string TypePlaceholderForTest =>
+        TypeEmptyPanel.Visibility == Visibility.Visible ? TypeDataStatusText.Text : "";
 
-    public int TypeBadgeCountForTest => TypeBadgePanel.Children.Count;
+    public int TypeBadgeCountForTest => CanonicalTypes.Length;
 
     public void ShowPage(string page)
     {

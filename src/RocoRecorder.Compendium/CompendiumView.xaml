@@ -952,7 +952,7 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- T13.3：属性克制占位页（typeChart 为空时不编造倍率） -->
+        <!-- T13.3：18×18 属性克制矩阵（数据来自 BiliWiki 克制计算器，单一属性倍率） -->
         <ScrollViewer x:Name="TypeScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <ScrollViewer.Resources>
@@ -965,7 +965,9 @@
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <Grid>
@@ -976,7 +978,7 @@
                         <StackPanel>
                             <TextBlock Text="属性克制" FontSize="20" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Theme.listText}" />
-                            <TextBlock Text="18 属性 · 攻击方 / 防守方视角" FontSize="10.5"
+                            <TextBlock Text="18 属性 · 单一属性倍率 · 攻击 / 防守视角可切换" FontSize="10.5"
                                        Foreground="{DynamicResource Theme.listSubText}"
                                        Margin="0,4,0,0" TextWrapping="Wrap" />
                         </StackPanel>
@@ -990,22 +992,58 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Row="1" Background="#1A1A1A" CornerRadius="10" Margin="0,16,0,0">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                    MaxWidth="600" Margin="24">
-                            <TextBlock Text="暂无可靠的属性克制数据" FontSize="22" FontWeight="SemiBold"
-                                       Foreground="#E6E6E6" HorizontalAlignment="Center" />
-                            <TextBlock x:Name="TypeDataStatusText"
-                                       Text="compendium.json 的 typeChart 为空。为避免误导，本页不展示猜测倍率。"
-                                       Foreground="#9A9A9A" FontSize="12" TextWrapping="Wrap"
-                                       TextAlignment="Center" LineHeight="20" Margin="0,10,0,0" />
-                            <WrapPanel x:Name="TypeBadgePanel" HorizontalAlignment="Center"
-                                       Margin="0,18,0,0" />
-                            <TextBlock Text="后续找到官方 / Roco Showdown / BiliWiki 可靠来源后，再补 18×18 矩阵、攻防切换与来源标注。"
-                                       Foreground="#777777" FontSize="10.5" TextWrapping="Wrap"
-                                       TextAlignment="Center" LineHeight="18" Margin="0,18,0,0" />
+                    <Grid Grid.Row="1" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="AttackViewBtn" Content="攻击视角" Style="{StaticResource TabButton}"
+                                    Tag="active" Click="OnTypeViewClick" />
+                            <Button x:Name="DefenseViewBtn" Content="防守视角" Style="{StaticResource TabButton}"
+                                    Margin="2,0,0,0" Click="OnTypeViewClick" />
                         </StackPanel>
+                        <TextBlock x:Name="TypeViewHint" Grid.Column="1" Text="行=攻击方，列=防守方"
+                                   FontSize="10.5" Foreground="#8A8A8A" VerticalAlignment="Center"
+                                   Margin="12,0,0,0" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Background="#3A2020" CornerRadius="5" Padding="7,3" Margin="0,0,5,0">
+                                <TextBlock Text="×2 克制" Foreground="#FF9B9B" FontSize="10" />
+                            </Border>
+                            <Border Background="#1E3024" CornerRadius="5" Padding="7,3" Margin="0,0,5,0">
+                                <TextBlock Text="×0.5 抵抗" Foreground="#84D6A0" FontSize="10" />
+                            </Border>
+                            <Border Background="#242424" CornerRadius="5" Padding="7,3">
+                                <TextBlock Text="×1 普通" Foreground="#8A8A8A" FontSize="10" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Grid.Row="2" Background="#141414" CornerRadius="8" Margin="0,10,0,0">
+                        <Grid>
+                            <ScrollViewer x:Name="TypeMatrixScroll" HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="Disabled">
+                                <Grid x:Name="TypeMatrixHost" HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Top" Margin="1" />
+                            </ScrollViewer>
+                            <StackPanel x:Name="TypeEmptyPanel" Visibility="Collapsed"
+                                        VerticalAlignment="Center" HorizontalAlignment="Center"
+                                        MaxWidth="600" Margin="24">
+                                <TextBlock Text="暂无可靠的属性克制数据" FontSize="22" FontWeight="SemiBold"
+                                           Foreground="#E6E6E6" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="TypeDataStatusText"
+                                           Text="compendium.json 的 typeChart 为空。为避免误导，本页不展示猜测倍率。"
+                                           Foreground="#9A9A9A" FontSize="12" TextWrapping="Wrap"
+                                           TextAlignment="Center" LineHeight="20" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
+
+                    <TextBlock x:Name="TypeSourceText" Grid.Row="3"
+                               Text="数据来源：洛克王国：世界 BiliWiki · 克制计算器（2026-12-05 抓取） · 双属性按两个单系倍率相乘（2×2 特判 3）"
+                               Foreground="#737373" FontSize="10" TextWrapping="Wrap"
+                               Margin="0,8,0,0" />
                 </Grid>
             </Border>
         </ScrollViewer>
