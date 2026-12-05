@@ -863,9 +863,59 @@ E6 交付“区块级自由画布”的可视化编辑：左侧列出七张卡�
 ### 19.5 已知限制
 
 - 列表页与详情页共用同一套主题 token；列表页暂不支持独立主题。
-- 筛选只有名称/编号与单属性，不支持多属性、技能、特性组合筛选（留给 E7）。
+- 筛选只有名称/编号与单属性，不支持多属性、技能、特性组合筛选（留给后续）。
 - 列表行仍是全宽单列，未做网格卡片或多列。
 - 详情页 `hero` 最小高度强制 700（整宽内容），避免总种族值被裁切；旧布局文件会被自动抬高。
+
+---
+
+## 20. 卡内元素全局样式编辑（2026-12-05）
+
+E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编辑器右栏增加“卡内元素样式（全局）”，把按钮、chip、进化卡、雷达、名称/编号/总种族值纳入 `theme@1` 的 `elements` 段。修改立即作用于所有实例，保存后写入工作区 `ui/theme.json`。
+
+### 20.1 编辑能力
+
+- 五类元素：按钮（上一个/下一个/返回）、chip（属性/形态）、进化卡、雷达图、名称/编号/总种族值。
+- 每类可改颜色、圆角、内边距、字号；雷达还可改宽高、最大值、数值/标签字号、是否显示数值。
+- 颜色输入支持 `#RGB`、`#RRGGBB`、`#AARRGGBB` 和颜色名；失焦或回车应用，非法值不写入，预览保持上一次有效值。
+- 数值实时夹紧：雷达宽 280–560、高 220–380、最大值 80–300，圆角 0–32，字号 6–64。
+- 预览使用真实 `CompendiumView`，不是模拟控件；切到 980 模式仍可看到效果（980 只读布局，但主题仍生效）。
+- “保存元素样式到 theme.json”只写主题，不动布局与数据；保存前自动备份旧 `theme.json`。
+
+### 20.2 token 分组
+
+| 组 | 颜色 | 数值 | 标志 |
+|---|---|---|---|
+| 按钮 | 背景/悬停/文字 | 圆角、水平内边距、垂直内边距、字号 | — |
+| chip | 背景/边框/文字/选中背景/选中文字 | 圆角、字号 | — |
+| 进化卡 | 背景/边框 | 圆角、图标尺寸、字号 | — |
+| 雷达 | 填充/描边/网格/轴线/标签/数值 | 宽、高、最大值、数值字号、标签字号 | 显示数值 |
+| 名称/编号/总种族值 | 总种族值背景/文字 | 名称字号、编号字号、总种族值字号 | — |
+
+所有 token 在 `CompendiumTheme.Apply` 中写成 `Theme.E.*`（Brush）、`Theme.EN.*`（double）、`Theme.EF.*`（bool）；按钮/chip/进化卡的 `CornerRadius` 由 `Theme.EN.*Radius` 派生为 `Theme.Radius.*`，避免把 double 直接绑到 `CornerRadius`。
+
+### 20.3 文件与接口
+
+- `src/RocoRecorder.Compendium/ThemeConfig.cs`：`ThemeConfig.Elements`、`ElementTheme`（Colors/Numbers/Flags）、`Defaults`、`Clone`、`Apply`、`ClampElement`。
+- `src/RocoRecorder.Compendium/CompendiumView.xaml`：按钮/chip/进化卡/名称/编号/总种族值/雷达宽高全部改 `DynamicResource`。
+- `src/RocoRecorder.Compendium/StatRadar.cs`：`OnRender` 从资源读取颜色/最大值/字号/显示数值；数值与标签分开定位，六轴不重叠。
+- `src/RocoRecorder.Studio/LayoutEditorWindow.xaml(.cs)`：右栏 `ElementCombo` + `ElementPropsPanel`，动态生成颜色/数字/布尔行；`ElementColor/ElementNumber/ElementFlag` 即时预览，`SaveElementTheme` 落盘。
+- 自检属性：`ElementButtonBackgroundForTest`、`ElementRadarWidthForTest`、`ElementShowValuesForTest`。
+
+### 20.4 验证结果（Debug）
+
+- 构建：0 警告 0 错误。
+- `--studiotheme`：`buttonOk=true`、`radarOk=true`（雷达宽 500、隐藏数值）、`cardRadius=20`、`heroFont=40`、`accent=#FF0000`，`ok=true`。
+- `--compendiumtest`：466 物种、初始列表页、火属性筛选 52、关键字“迪莫” 1、点击进详情；雷达标签/数值不重叠。
+- 截图：`artifacts/t12/studio-layout-elements.png`（右栏元素面板）、`two-page-detail.png`（雷达修正后详情）。
+
+### 20.5 已知限制
+
+- 只支持“全局元素样式”，不支持为某一张卡或某个按钮单独设样式。
+- 字体族/字重固定，只开放字号；雷达顶点颜色（六维色）仍固定。
+- 元素编辑没有独立撤销栈；撤销只覆盖布局/数据编辑，主题修改需手动改回或重新加载。
+- 主题保存与布局保存分开，不参与“应用到发布”的备份链（`theme.json` 自身有备份）。
+- 列表页的搜索框/筛选下拉暂未纳入元素 token。
 
 ---
 
@@ -881,3 +931,4 @@ E6 交付“区块级自由画布”的可视化编辑：左侧列出七张卡�
 | v0.2.4 | 2026-12-05 | 记录 E4 图片替换：图片库、裁剪、备份恢复、批量导入与失败清单 |
 | v0.2.5 | 2026-12-05 | 记录 E5 主题编辑与新增精灵：token 全量接入、主题编辑器、自检与限制 |
 | v0.2.6 | 2026-12-05 | 记录 E6 布局编辑：区块自由画布、拖拽/缩放/吸附/对齐线、检查器、撤销、保存与验证 |
+| v0.2.7 | 2026-12-05 | 记录 E7 卡内元素全局样式：按钮/chip/进化卡/雷达/文字 token、右栏实时编辑、雷达标签修正与自检 |

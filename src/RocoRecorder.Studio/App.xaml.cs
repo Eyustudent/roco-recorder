@@ -671,6 +671,9 @@ public partial class App : Application
                 theme.Colors["accent"] = "#FF0000";
                 theme.Radii["card"] = 20;
                 theme.Fonts["heroName"] = 40;
+                theme.Elements.Colors["buttonBackground"] = "#123456";
+                theme.Elements.Numbers["radarWidth"] = 500;
+                theme.Elements.Flags["radarShowValues"] = false;
                 window.ApplyThemeForTest(theme);
 
                 var themePath = Path.Combine(testRoot, "theme.json");
@@ -678,17 +681,23 @@ public partial class App : Application
                 var loaded = ThemeStore.Load(themePath);
                 var accentOk = CompendiumTheme.TryColor(loaded.Colors["accent"], out var accentColor)
                                && accentColor == Colors.Red;
+                var buttonOk = window.ElementButtonBackgroundForTest == Color.FromRgb(0x12, 0x34, 0x56);
+                var radarOk = Math.Abs(window.ElementRadarWidthForTest - 500) < 0.01
+                              && !window.ElementShowValuesForTest;
                 var ok = window.CardRadiusForTest == "20"
                          && Math.Abs(window.HeroNameFontForTest - 40) < 0.01
                          && loaded.Radii["card"] == 20
                          && loaded.Fonts["heroName"] == 40
-                         && accentOk;
-
+                         && accentOk
+                         && buttonOk
+                         && radarOk;
                 result["themePath"] = themePath;
                 result["backup"] = backup;
                 result["cardRadius"] = window.CardRadiusForTest;
                 result["heroFont"] = window.HeroNameFontForTest;
                 result["accent"] = loaded.Colors["accent"];
+                result["buttonOk"] = buttonOk;
+                result["radarOk"] = radarOk;
                 result["ok"] = ok;
                 window.ApplyThemeForTest(ThemeConfig.Defaults());
                 code = ok ? 0 : 1;
@@ -899,8 +908,9 @@ public partial class App : Application
                 window.RenderTo(outputPath);
                 Shutdown(0);
             }
-            catch
+            catch (Exception ex)
             {
+                File.WriteAllText(outputPath + ".error.txt", ex.ToString());
                 Shutdown(1);
             }
             finally

@@ -49,6 +49,8 @@ public sealed class StatRadar : FrameworkElement
         InvalidateVisual();
     }
 
+    public bool ShowValuesForTest => TryFindResource("Theme.EF.radarShowValues") is not false;
+
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);
@@ -60,21 +62,32 @@ public sealed class StatRadar : FrameworkElement
             return;
         }
 
+        var gridBrush = FindBrush("Theme.E.radarGrid", GridBrush);
+        var axisBrush = FindBrush("Theme.E.radarAxis", AxisBrush);
+        var valueFill = FindBrush("Theme.E.radarFill", ValueFill);
+        var valueStroke = FindBrush("Theme.E.radarStroke", ValueStroke);
+        var labelBrush = FindBrush("Theme.E.radarLabel", LabelBrush);
+        var valueBrush = FindBrush("Theme.E.radarValue", LabelBrush);
+        var max = FindDouble("Theme.EN.radarMax", 180);
+        var valueFont = FindDouble("Theme.EN.radarValueFontSize", 15);
+        var labelFont = FindDouble("Theme.EN.radarLabelFontSize", 10.5);
+        var showValues = TryFindResource("Theme.EF.radarShowValues") is not false;
+
         var center = new Point(width / 2, height / 2);
-        var radius = Math.Max(24, Math.Min(width, height) / 2 - 38);
+        var radius = Math.Max(24, Math.Min(width, height) / 2 - 50);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         // 三层网格（外圈略深）
         for (var ring = 1; ring <= 3; ring++)
         {
-            var pen = new Pen(ring == 3 ? GridBrush : AxisBrush, ring == 3 ? 1.1 : 0.8);
+            var pen = new Pen(ring == 3 ? gridBrush : axisBrush, ring == 3 ? 1.1 : 0.8);
             pen.Freeze();
             drawingContext.DrawGeometry(null, pen, Polygon(center, radius * ring / 3.0));
         }
 
         for (var i = 0; i < 6; i++)
         {
-            var pen = new Pen(AxisBrush, 0.8);
+            var pen = new Pen(axisBrush, 0.8);
             pen.Freeze();
             drawingContext.DrawLine(pen, center, PointOn(center, radius, i));
         }
@@ -89,7 +102,7 @@ public sealed class StatRadar : FrameworkElement
             var points = new Point[6];
             for (var i = 0; i < 6; i++)
             {
-                var ratio = Math.Clamp(values[i] / 180.0, 0.03, 1.0);
+                var ratio = Math.Clamp(values[i] / Math.Max(1, max), 0.03, 1.0);
                 points[i] = PointOn(center, radius * ratio, i);
             }
 
@@ -101,9 +114,9 @@ public sealed class StatRadar : FrameworkElement
             }
 
             geometry.Freeze();
-            var outline = new Pen(ValueStroke, 1.8);
+            var outline = new Pen(valueStroke, 1.8);
             outline.Freeze();
-            drawingContext.DrawGeometry(ValueFill, outline, geometry);
+            drawingContext.DrawGeometry(valueFill, outline, geometry);
 
             for (var i = 0; i < 6; i++)
             {
@@ -119,25 +132,32 @@ public sealed class StatRadar : FrameworkElement
                 ? "—"
                 : StatValue(_stats, i).ToString(CultureInfo.InvariantCulture);
 
-            var valueBrush = new SolidColorBrush(Colors[i]);
-            valueBrush.Freeze();
-
+            var anchor = PointOn(center, radius + 14, i);
             var valueText = new FormattedText(value, CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight, ValueTypeface, 15, valueBrush, dpi);
+                FlowDirection.LeftToRight, ValueTypeface, valueFont, valueBrush, dpi);
             var labelText = new FormattedText(Labels[i], CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight, LabelTypeface, 10.5, LabelBrush, dpi);
+                FlowDirection.LeftToRight, LabelTypeface, labelFont, labelBrush, dpi);
 
-            var anchor = PointOn(center, radius + 18, i);
-            var blockWidth = Math.Max(valueText.Width, labelText.Width);
-            var x = Math.Clamp(anchor.X - blockWidth / 2, 2, width - blockWidth - 2);
-            var above = anchor.Y < center.Y - 8;
-            var y = above ? anchor.Y - 36 : anchor.Y - 2;
+            var topHalf = anchor.Y < center.Y - 8;
+            var valueY = topHalf ? anchor.Y - 36 : anchor.Y + 2;
+            var labelY = topHalf ? anchor.Y - 15 : anchor.Y + 21;
 
-            drawingContext.DrawText(valueText, new Point(x + (blockWidth - valueText.Width) / 2, y));
-            drawingContext.DrawText(labelText,
-                new Point(x + (blockWidth - labelText.Width) / 2, y + 19));
+            if (showValues)
+            {
+                var valueX = Math.Clamp(anchor.X - valueText.Width / 2, 2, width - valueText.Width - 2);
+                drawingContext.DrawText(valueText, new Point(valueX, Math.Max(0, valueY)));
+            }
+
+            var labelX = Math.Clamp(anchor.X - labelText.Width / 2, 2, width - labelText.Width - 2);
+            drawingContext.DrawText(labelText, new Point(labelX, Math.Min(height - labelText.Height, labelY)));
         }
     }
+
+    private Brush FindBrush(string key, Brush fallback) =>
+        TryFindResource(key) as Brush ?? fallback;
+
+    private double FindDouble(string key, double fallback) =>
+        TryFindResource(key) is double value ? value : fallback;
 
     private static int StatValue(SpiritStats stats, int index) => index switch
     {

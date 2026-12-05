@@ -29,7 +29,7 @@ public partial class StudioWindow : Window
         CompendiumTheme.Apply(this, ThemeConfig.Defaults());
         PreviewSizeCombo.SelectedIndex = 0;
         Loaded += OnLoaded;
-        Log("Studio 启动（E6 布局编辑）");
+        Log("Studio 启动（E7 卡内元素样式）");
     }
 
     public int TreeSpeciesCountForTest { get; private set; }
@@ -55,6 +55,12 @@ public partial class StudioWindow : Window
     public string CardRadiusForTest => CompendiumPreview.CardRadiusForTest.ToString("0.##");
 
     public double HeroNameFontForTest => CompendiumPreview.HeroNameFontForTest;
+
+    public double ElementRadarWidthForTest => CompendiumPreview.ElementRadarWidthForTest;
+
+    public bool ElementShowValuesForTest => CompendiumPreview.ElementShowValuesForTest;
+
+    public Color? ElementButtonBackgroundForTest => CompendiumPreview.ElementButtonBackgroundForTest;
 
     public void ApplyThemeForTest(ThemeConfig theme) => CompendiumPreview.ApplyThemeForTest(theme);
 

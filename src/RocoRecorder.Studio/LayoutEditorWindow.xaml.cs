@@ -29,10 +29,13 @@ public partial class LayoutEditorWindow : Window
 
     private readonly StudioWorkspace _workspace;
     private readonly string _layoutPath;
+    private readonly string _themePath;
+    private readonly ThemeConfig _theme;
     private readonly Stack<string> _undo = [];
     private CompendiumLayout _layout;
     private string? _selected;
     private string _page = "list";
+    private string _elementTag = "button";
     private bool _suppress;
 
     public LayoutEditorWindow(StudioWorkspace workspace, string? layoutPath = null)
@@ -40,6 +43,8 @@ public partial class LayoutEditorWindow : Window
         InitializeComponent();
         _workspace = workspace;
         _layoutPath = layoutPath ?? Path.Combine(workspace.Root, "ui", "layout.json");
+        _themePath = Path.Combine(workspace.Root, "ui", "theme.json");
+        _theme = ThemeStore.Load(_themePath);
         _layout = File.Exists(_layoutPath)
             ? LayoutStore.Load(_layoutPath)
             : CompendiumLayout.CreateDefault();
@@ -47,6 +52,7 @@ public partial class LayoutEditorWindow : Window
         Preview.LoadSnapshot(workspace.Snapshot);
         Preview.SelectSpiritForTest("spirit-1");
         Preview.LoadLayout(_layout);
+        Preview.ApplyThemeForTest(_theme);
         Preview.SetLayoutEditing(true);
         Preview.ShowPage("list");
         Preview.LayoutSelectionChanged += (_, _) => SyncSelectionFromCanvas();
@@ -62,6 +68,7 @@ public partial class LayoutEditorWindow : Window
         SelectCard("list");
         UpdateMode();
         UpdateBottom();
+        ElementCombo.SelectedIndex = 0;
         Log("布局编辑器启动：" + _layoutPath);
     }
 
@@ -462,6 +469,255 @@ public partial class LayoutEditorWindow : Window
 
         UpdateBottom();
     }
+
+    private void OnElementChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ElementCombo.SelectedItem is ComboBoxItem { Tag: string tag })
+        {
+            _elementTag = tag;
+            BuildElementProps();
+        }
+    }
+
+    private void BuildElementProps()
+    {
+        if (ElementPropsPanel is null)
+        {
+            return;
+        }
+
+        ElementPropsPanel.Children.Clear();
+        switch (_elementTag)
+        {
+            case "button":
+                AddColorRow("背景", "buttonBackground");
+                AddColorRow("悬停", "buttonHover");
+                AddColorRow("文字", "buttonText");
+                AddNumberRow("圆角", "buttonRadius", 0, 32);
+                AddNumberRow("水平内边距", "buttonPadX", 0, 32);
+                AddNumberRow("垂直内边距", "buttonPadY", 0, 32);
+                AddNumberRow("字号", "buttonFontSize", 8, 24);
+                break;
+            case "chip":
+                AddColorRow("背景", "chipBackground");
+                AddColorRow("边框", "chipBorder");
+                AddColorRow("文字", "chipText");
+                AddColorRow("选中背景", "chipActiveBackground");
+                AddColorRow("选中文字", "chipActiveText");
+                AddNumberRow("圆角", "chipRadius", 0, 32);
+                AddNumberRow("字号", "chipFontSize", 8, 24);
+                break;
+            case "evolution":
+                AddColorRow("背景", "evolutionBackground");
+                AddColorRow("边框", "evolutionBorder");
+                AddNumberRow("圆角", "evolutionRadius", 0, 32);
+                AddNumberRow("图标尺寸", "evolutionIconSize", 40, 96);
+                AddNumberRow("字号", "evolutionFontSize", 8, 24);
+                break;
+            case "radar":
+                AddColorRow("填充", "radarFill");
+                AddColorRow("描边", "radarStroke");
+                AddColorRow("网格", "radarGrid");
+                AddColorRow("轴线", "radarAxis");
+                AddColorRow("轴标签", "radarLabel");
+                AddColorRow("数值", "radarValue");
+                AddNumberRow("宽度", "radarWidth", 280, 560);
+                AddNumberRow("高度", "radarHeight", 220, 380);
+                AddNumberRow("数值上限", "radarMax", 80, 300);
+                AddNumberRow("数值字号", "radarValueFontSize", 8, 28);
+                AddNumberRow("标签字号", "radarLabelFontSize", 8, 20);
+                AddBoolRow("显示数值", "radarShowValues");
+                break;
+            case "text":
+                AddNumberRow("名称字号", "nameFontSize", 16, 56);
+                AddNumberRow("编号字号", "dexFontSize", 8, 24);
+                AddNumberRow("总种族值字号", "totalFontSize", 10, 36);
+                AddColorRow("总种族值底色", "totalBackground");
+                AddColorRow("总种族值文字", "totalText");
+                break;
+        }
+
+        ElementStatusText.Text = "修改立即预览；点“保存元素样式”写入 ui/theme.json。";
+    }
+
+    private void AddColorRow(string label, string key)
+    {
+        var value = ElementColor(key);
+        var grid = ElementRow(label);
+        var box = new TextBox { Text = value, FontSize = 11 };
+        var swatch = new Border
+        {
+            Width = 22,
+            Height = 22,
+            CornerRadius = new CornerRadius(4),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+            BorderThickness = new Thickness(1),
+            Background = BrushOf(value),
+            ToolTip = "支持 #RRGGBB / #AARRGGBB",
+        };
+        Grid.SetColumn(box, 1);
+        Grid.SetColumn(swatch, 2);
+        grid.Children.Add(box);
+        grid.Children.Add(swatch);
+
+        void Commit()
+        {
+            if (!CompendiumTheme.TryColor(box.Text, out _))
+            {
+                ElementStatusText.Text = "颜色格式无效：" + box.Text;
+                return;
+            }
+
+            _theme.Elements.Colors[key] = box.Text.Trim();
+            swatch.Background = BrushOf(box.Text);
+            ApplyElementPreview();
+        }
+
+        box.LostFocus += (_, _) => Commit();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                Commit();
+            }
+        };
+        ElementPropsPanel.Children.Add(grid);
+    }
+
+    private void AddNumberRow(string label, string key, double min, double max)
+    {
+        var grid = ElementRow(label);
+        var box = new TextBox { Text = ElementNumber(key).ToString("0.#"), FontSize = 11 };
+        Grid.SetColumn(box, 1);
+        Grid.SetColumnSpan(box, 2);
+        grid.Children.Add(box);
+
+        void Commit()
+        {
+            if (!double.TryParse(box.Text, out var value))
+            {
+                ElementStatusText.Text = "数字无效：" + box.Text;
+                return;
+            }
+
+            _theme.Elements.Numbers[key] = Math.Clamp(value, min, max);
+            ApplyElementPreview();
+        }
+
+        box.LostFocus += (_, _) => Commit();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                Commit();
+            }
+        };
+        ElementPropsPanel.Children.Add(grid);
+    }
+
+    private void AddBoolRow(string label, string key)
+    {
+        var grid = ElementRow(label);
+        var check = new CheckBox
+        {
+            IsChecked = ElementFlag(key),
+            Content = "启用",
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(check, 1);
+        Grid.SetColumnSpan(check, 2);
+        grid.Children.Add(check);
+        check.Click += (_, _) =>
+        {
+            _theme.Elements.Flags[key] = check.IsChecked == true;
+            ApplyElementPreview();
+        };
+        ElementPropsPanel.Children.Add(grid);
+    }
+
+    private static Grid ElementRow(string label)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+        grid.Children.Add(new TextBlock
+        {
+            Text = label,
+            Foreground = new SolidColorBrush(Color.FromRgb(0xAA, 0xAA, 0xAA)),
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return grid;
+    }
+
+    private void ApplyElementPreview()
+    {
+        if (Preview is null)
+        {
+            return;
+        }
+
+        Preview.ApplyThemeForTest(_theme);
+        Preview.UpdateLayout();
+        ElementStatusText.Text = "已应用全局主题（未写盘）";
+    }
+
+    private void OnSaveElementTheme(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var backup = ThemeStore.Save(_themePath, _theme);
+            ElementStatusText.Text = "已保存：" + _themePath +
+                (backup.Length == 0 ? "" : "（备份 " + Path.GetFileName(backup) + "）");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "主题保存失败：" + ex.Message, "元素样式", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private string ElementColor(string key)
+    {
+        if (_theme.Elements is null)
+        {
+            _theme.Elements = ElementTheme.Defaults();
+        }
+
+        return _theme.Elements.Colors.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
+            ? value
+            : ElementTheme.Defaults().Colors[key];
+    }
+
+    private double ElementNumber(string key)
+    {
+        if (_theme.Elements is null)
+        {
+            _theme.Elements = ElementTheme.Defaults();
+        }
+
+        return _theme.Elements.Numbers.TryGetValue(key, out var value)
+            ? value
+            : ElementTheme.Defaults().Numbers[key];
+    }
+
+    private bool ElementFlag(string key)
+    {
+        if (_theme.Elements is null)
+        {
+            _theme.Elements = ElementTheme.Defaults();
+        }
+
+        return _theme.Elements.Flags.TryGetValue(key, out var value)
+            ? value
+            : ElementTheme.Defaults().Flags[key];
+    }
+
+    private static Brush BrushOf(string text) =>
+        CompendiumTheme.TryColor(text, out var color)
+            ? new SolidColorBrush(color)
+            : Brushes.Transparent;
 
     private static double Parse(TextBox box, double fallback) =>
         double.TryParse(box.Text, out var value) ? value : fallback;

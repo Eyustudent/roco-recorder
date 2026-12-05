@@ -197,6 +197,25 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Height="1" Background="#3A3A3A" Margin="0,2,0,10" />
+
+                        <TextBlock Text="卡内元素样式（全局）" Foreground="#8A8A8A" FontSize="11" />
+                        <TextBlock Text="选择卡片里的按钮/雷达/文字，修改后所有实例一起变。"
+                                   Foreground="#6F6F6F" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,8" />
+                        <ComboBox x:Name="ElementCombo" Background="#E8E8E8" Foreground="#1B1B1B"
+                                  FontSize="11.5" SelectionChanged="OnElementChanged" Margin="0,0,0,8">
+                            <ComboBoxItem Content="按钮（上一个/下一个/返回）" Tag="button" />
+                            <ComboBoxItem Content="属性/形态 chip" Tag="chip" />
+                            <ComboBoxItem Content="进化卡" Tag="evolution" />
+                            <ComboBoxItem Content="六边形雷达" Tag="radar" />
+                            <ComboBoxItem Content="名称/编号/总种族值" Tag="text" />
+                        </ComboBox>
+                        <StackPanel x:Name="ElementPropsPanel" Margin="0,0,0,6" />
+                        <Button Content="保存元素样式到 theme.json" Style="{StaticResource ToolButton}"
+                                Click="OnSaveElementTheme" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                        <TextBlock x:Name="ElementStatusText" Foreground="#8FD18F" FontSize="10.5"
+                                   TextWrapping="Wrap" Margin="0,2,0,10" />
+
                         <TextBlock x:Name="StatusText" Foreground="#8FD18F" FontSize="11" TextWrapping="Wrap" />
                         <TextBlock Foreground="#6F6F6F" FontSize="10.5" TextWrapping="Wrap" Margin="0,10,0,0"
                                    Text="方向键 1px 微调，Shift+方向键 10px；Alt 临时关闭吸附。允许重叠，重叠会提示。hero 不可删除，list 默认锁定。" />

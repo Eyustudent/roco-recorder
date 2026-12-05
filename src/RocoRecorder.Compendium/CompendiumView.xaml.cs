@@ -87,7 +87,18 @@ public partial class CompendiumView : UserControl
     public double HeroNameFontForTest =>
         Resources["Theme.Font.heroName"] is double value ? value : 0;
 
-    public void ApplyThemeForTest(ThemeConfig config) => CompendiumTheme.Apply(this, config);
+    public double ElementRadarWidthForTest => Radar.Width;
+
+    public bool ElementShowValuesForTest => Radar.ShowValuesForTest;
+
+    public Color? ElementButtonBackgroundForTest =>
+        Resources["Theme.E.buttonBackground"] is SolidColorBrush brush ? brush.Color : null;
+
+    public void ApplyThemeForTest(ThemeConfig config)
+    {
+        CompendiumTheme.Apply(this, config);
+        Radar.InvalidateVisual();
+    }
 
     public void ApplyLayoutForTest(CompendiumLayout layout) => CanvasHost.Layout = layout;
 
@@ -498,23 +509,24 @@ public partial class CompendiumView : UserControl
 
     private Button MakeEvolutionCard(Spirit target, bool active)
     {
-        var panel = new StackPanel { Width = 88 };
+        var iconSize = ThemeNumber("Theme.EN.evolutionIconSize", 62);
+        var panel = new StackPanel { Width = Math.Max(78, iconSize + 16) };
         panel.Children.Add(new Image
         {
             Source = IconPathConverter.Load(_snapshot.IconPath(target), 96),
-            Width = 62,
-            Height = 62,
+            Width = iconSize,
+            Height = iconSize,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
         panel.Children.Add(new TextBlock
         {
             Text = target.Name,
-            FontSize = 11,
+            FontSize = ThemeNumber("Theme.EN.evolutionFontSize", 11),
             FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
-            Foreground = new SolidColorBrush(active
-                ? Color.FromRgb(0x2F, 0x5D, 0x2A)
-                : Color.FromRgb(0x3A, 0x3A, 0x35)),
+            Foreground = active
+                ? ThemeBrush("Theme.E.chipActiveText", Color.FromRgb(0x2F, 0x5D, 0x2A))
+                : ThemeBrush("Theme.E.chipText", Color.FromRgb(0x3A, 0x3A, 0x35)),
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 5, 0, 0),
@@ -524,12 +536,12 @@ public partial class CompendiumView : UserControl
         {
             Content = panel,
             Style = (Style)FindResource("EvolutionButton"),
-            Background = new SolidColorBrush(active
-                ? Color.FromRgb(0xE9, 0xF4, 0xE3)
-                : Color.FromRgb(0xF7, 0xF7, 0xF2)),
-            BorderBrush = new SolidColorBrush(active
-                ? Color.FromRgb(0x6F, 0xAF, 0x5F)
-                : Color.FromRgb(0xE4, 0xE4, 0xDA)),
+            Background = active
+                ? ThemeBrush("Theme.E.chipActiveBackground", Color.FromRgb(0xE9, 0xF4, 0xE3))
+                : ThemeBrush("Theme.E.evolutionBackground", Color.FromRgb(0xF7, 0xF7, 0xF2)),
+            BorderBrush = active
+                ? ThemeBrush("Theme.accent", Color.FromRgb(0x6F, 0xAF, 0x5F))
+                : ThemeBrush("Theme.E.evolutionBorder", Color.FromRgb(0xE4, 0xE4, 0xDA)),
             Margin = new Thickness(0, 0, 0, 4),
             ToolTip = target.Id,
         };
@@ -568,20 +580,26 @@ public partial class CompendiumView : UserControl
         {
             Content = text,
             Style = (Style)FindResource("ChipButton"),
-            Background = new SolidColorBrush(active
-                ? Color.FromRgb(0xDF, 0xEF, 0xD8)
-                : Color.FromRgb(0xF2, 0xF2, 0xEC)),
-            BorderBrush = new SolidColorBrush(active
-                ? Color.FromRgb(0x6F, 0xAF, 0x5F)
-                : Color.FromRgb(0xDE, 0xDE, 0xD4)),
-            Foreground = new SolidColorBrush(active
-                ? Color.FromRgb(0x2F, 0x5D, 0x2A)
-                : Color.FromRgb(0x33, 0x33, 0x2F)),
+            Background = active
+                ? ThemeBrush("Theme.E.chipActiveBackground", Color.FromRgb(0xDF, 0xEF, 0xD8))
+                : ThemeBrush("Theme.E.chipBackground", Color.FromRgb(0xF2, 0xF2, 0xEC)),
+            BorderBrush = active
+                ? ThemeBrush("Theme.accent", Color.FromRgb(0x6F, 0xAF, 0x5F))
+                : ThemeBrush("Theme.E.chipBorder", Color.FromRgb(0xDE, 0xDE, 0xD4)),
+            Foreground = active
+                ? ThemeBrush("Theme.E.chipActiveText", Color.FromRgb(0x2F, 0x5D, 0x2A))
+                : ThemeBrush("Theme.E.chipText", Color.FromRgb(0x33, 0x33, 0x2F)),
             Margin = new Thickness(0, 0, 7, 7),
         };
         button.Click += (_, _) => onClick();
         return button;
     }
+
+    private Brush ThemeBrush(string key, Color fallback) =>
+        TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
+
+    private double ThemeNumber(string key, double fallback) =>
+        TryFindResource(key) is double value ? value : fallback;
 
     private void OnPrevClick(object sender, RoutedEventArgs e) => MoveSpecies(-1);
 
