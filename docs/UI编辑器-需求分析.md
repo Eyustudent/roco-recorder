@@ -1151,6 +1151,45 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 
 ---
 
+## 26. layout@2 节点树（2026-12-05）
+
+`layout@2` 把原先“扁平卡片 + 卡内元素偏移”的 `layout@1` 文档组织成页面树：
+
+```json
+{
+  "schema": "layout@2",
+  "pages": [
+    { "id": "list", "canvas": {...}, "flowOrder": ["list"],
+      "nodes": [ { "id": "list", "type": "card", "x": 0, "y": 0, "w": 846, "h": 688, "children": [] } ] },
+    { "id": "detail", "canvas": {...}, "flowOrder": ["hero", ...],
+      "nodes": [
+        { "id": "hero", "type": "card", "x": 0, "y": 0, "w": 846, "h": 700,
+          "children": [
+            { "id": "radar", "type": "element", "element": "radar", "x": 40, "y": 20, "rotation": 30, "scale": 1.3 }
+          ] }
+      ] }
+  ]
+}
+```
+
+- `LayoutDocument` 负责 `layout@1` 扁平结构 ↔ `layout@2` 树的互转：卡片/自定义元素是页面 `nodes`，卡内偏移是卡片 `children`，`type=element`，带 `element`、`x/y`、`hidden`、`rotation`、`scale`。
+- `LayoutStore.Load` 按 `schema` 自动识别：`layout@1` 旧文件继续可读；`layout@2` 转树后展平给现有画布。
+- `LayoutStore.Save` 统一写 `layout@2`，旧文件仍先备份。
+- 运行时渲染不变（`CompendiumCanvas` 仍按展平后的卡片坐标），因此不改变图鉴视觉与 980 兜底。
+
+### 26.1 验证
+
+- `--studiolayouttest`：`savedHero=400,8,480,420`、`savedElement=40,20`、`reloadSchema=layout@2`、`ok=true`。
+- 保存文件实测顶层为 `"schema": "layout@2"`，`pages[0].nodes[0].children` 携带雷达元素。
+- 构建 0 警告 0 错误；`--studiotest ok=true`。
+
+### 26.2 已知限制
+
+- 图层树目前是只读展示；重命名/拖排序/删除内置节点仍走画布与右侧按钮。
+- 运行时仍按扁平卡片渲染，`layout@2` 先解决“文档与图层”的树结构，逐控件自由排版留到后续。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -1171,3 +1210,4 @@ E7 解决“卡片内按钮/雷达/文字只能改 XAML”的问题：布局编�
 | v0.2.12 | 2026-12-05 | 布局编辑新增 Ctrl+Z，撤销栈固定保留最近 50 步 |
 | v0.2.13 | 2026-12-05 | 移除 hero 高度强制 700，修复只能改宽不能改高 |
 | v0.3.0 | 2026-12-05 | Studio 重构第一阶段：图层树、布局/样式标签页、选中联动；记录 layout@2 与统一外壳后续计划 |
+| v0.3.1 | 2026-12-05 | 落地 layout@2 节点树：页面→节点→子元素，兼容 layout@1 读取，保存统一写 v2 |

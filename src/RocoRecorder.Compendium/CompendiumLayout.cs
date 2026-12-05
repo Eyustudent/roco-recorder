@@ -325,6 +325,17 @@ public static class LayoutStore
         try
         {
             var json = File.ReadAllText(path);
+            using var document = JsonDocument.Parse(json);
+            var schema = document.RootElement.TryGetProperty("schema", out var schemaElement)
+                ? schemaElement.GetString()
+                : null;
+
+            if (string.Equals(schema, LayoutDocument.Schema, StringComparison.OrdinalIgnoreCase))
+            {
+                var tree = JsonSerializer.Deserialize<LayoutDocument>(json, JsonOptions);
+                return tree is null ? CompendiumLayout.CreateDefault() : tree.ToLayout();
+            }
+
             var layout = JsonSerializer.Deserialize<CompendiumLayout>(json, JsonOptions);
             if (layout is null ||
                 (!string.IsNullOrWhiteSpace(layout.SchemaName) &&
@@ -373,7 +384,7 @@ public static class LayoutStore
         }
 
         var temp = full + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(layout, JsonWriteOptions));
+        File.WriteAllText(temp, JsonSerializer.Serialize(LayoutDocument.FromLayout(layout), JsonWriteOptions));
         File.Move(temp, full, overwrite: true);
         return backup;
     }

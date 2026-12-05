@@ -868,6 +868,7 @@ public partial class App : Application
                 var saved = File.Exists(savedPath) ? LayoutStore.Load(savedPath) : null;
                 var savedHero = saved?.Find("hero");
                 var savedElement = saved?.FindElement("hero", "radar");
+                var reloadedSchema = saved?.SchemaName;
                 window.SetPageForTest("list");
                 window.RefreshForTest();
                 var listPage = window.PageForTest;
@@ -903,7 +904,8 @@ public partial class App : Application
                          && listPage == "list"
                          && listRect.StartsWith("0,0", StringComparison.Ordinal)
                          && detailPage == "detail"
-                         && undoCap == 50;
+                         && undoCap == 50
+                         && reloadedSchema == LayoutDocument.Schema;
 
                 result["layoutPath"] = savedPath;
                 result["moved"] = moved;
@@ -919,6 +921,7 @@ public partial class App : Application
                     : $"{savedHero.X:0},{savedHero.Y:0},{savedHero.W:0},{savedHero.H:0}";
                 result["elementOffset"] = elementOffset;
                 result["savedElement"] = savedElement is null ? "" : $"{savedElement.X:0},{savedElement.Y:0}";
+                result["reloadSchema"] = reloadedSchema ?? "";
                 result["selectedElement"] = selectedElement;
                 result["radarTransform"] = radarTransform;
                 result["radarRotated"] = radarRotated;
