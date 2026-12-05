@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:cmp="clr-namespace:RocoRecorder.Compendium;assembly=RocoRecorder.Compendium"
-        Title="RocoRecorder Studio · 图鉴 UI 编辑器（E2 只读预览）"
-        Width="1720" Height="940" MinWidth="1500" MinHeight="860"
+        Title="RocoRecorder Studio · 图鉴 UI 编辑器（E3 数据录入）"
+        Width="1760" Height="960" MinWidth="1500" MinHeight="860"
         Background="#141414" Foreground="#E8E8E8"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
@@ -14,6 +14,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -83,7 +84,7 @@
                     <TextBlock Text="RocoRecorder Studio" FontSize="18" FontWeight="SemiBold" />
                     <Border Background="#25352A" CornerRadius="4" Padding="7,3" Margin="10,0,0,0"
                             VerticalAlignment="Center">
-                        <TextBlock Text="E2 · 只读预览" Foreground="#8FD18F" FontSize="11" />
+                        <TextBlock Text="E3 · 数据录入" Foreground="#8FD18F" FontSize="11" />
                     </Border>
                 </StackPanel>
 
@@ -91,12 +92,16 @@
                     <TextBlock Text="工作区" Foreground="#8A8A8A" FontSize="11" VerticalAlignment="Center" />
                     <TextBlock x:Name="WorkspacePathText" Text="（未选择）" Margin="8,0,0,0"
                                Foreground="#D8D8D8" FontSize="11.5" TextTrimming="CharacterEllipsis"
-                               MaxWidth="620" VerticalAlignment="Center" />
+                               MaxWidth="380" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="选择工作区…" Style="{StaticResource ToolButton}" Click="OnChooseWorkspace" />
                     <Button Content="重新加载" Style="{StaticResource ToolButton}" Click="OnReload" />
+                    <Button x:Name="UndoButton" Content="撤销" Style="{StaticResource ToolButton}" Click="OnUndo" />
+                    <Button Content="保存草稿…" Style="{StaticResource ToolButton}" Click="OnSaveDraft" />
+                    <Button Content="应用到发布…" Style="{StaticResource ToolButton}" Click="OnApplyToPublish" />
+                    <Button Content="校验" Style="{StaticResource ToolButton}" Click="OnValidate" />
                     <TextBlock Text="预览" Foreground="#8A8A8A" FontSize="11" VerticalAlignment="Center"
                                Margin="8,0,6,0" />
                     <ComboBox x:Name="PreviewSizeCombo" Width="190" Height="28"
@@ -119,8 +124,12 @@
                 <DockPanel Margin="10">
                     <TextBlock DockPanel.Dock="Top" Text="工作区结构" FontSize="13" FontWeight="SemiBold"
                                Foreground="#E8E8E8" Margin="2,0,0,8" />
-                    <TextBlock DockPanel.Dock="Top" Text="只读：选择物种后，中间预览会跳转。"
-                               Style="{StaticResource Muted}" Margin="2,0,0,10" />
+                    <TextBlock DockPanel.Dock="Top" Text="选择物种后预览跳转；修改在草稿中进行。"
+                               Style="{StaticResource Muted}" Margin="2,0,0,8" />
+                    <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+                             Background="#202020" Foreground="#E8E8E8" BorderBrush="#343434"
+                             Padding="7,5" TextChanged="OnSearchChanged"
+                             ToolTip="按 id / 编号 / 名称过滤，例如 迪莫、NO.001、spirit-1" />
                     <TreeView x:Name="WorkspaceTree" Background="Transparent" BorderThickness="0"
                               Foreground="#D8D8D8"
                               VirtualizingStackPanel.IsVirtualizing="True"
@@ -145,7 +154,7 @@
                                 BorderBrush="{DynamicResource Theme.shellBorder}" BorderThickness="0,0,1,0">
                             <DockPanel Margin="12,18,12,12">
                                 <StackPanel DockPanel.Dock="Bottom">
-                                    <TextBlock Text="E2 只读预览" Foreground="{DynamicResource Theme.shellMuted}"
+                                    <TextBlock Text="E3 数据录入" Foreground="{DynamicResource Theme.shellMuted}"
                                                FontSize="10.5" />
                                 </StackPanel>
                                 <StackPanel>
@@ -208,6 +217,29 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Style="{StaticResource SideCard}">
+                            <StackPanel>
+                                <TextBlock Text="编辑草稿" Style="{StaticResource CardTitle}" />
+                                <TextBlock x:Name="DraftStateText" Text="未修改" Style="{StaticResource Muted}"
+                                           Margin="0,0,0,8" />
+                                <Button Content="编辑精灵…" Style="{StaticResource ToolButton}" Width="196"
+                                        HorizontalAlignment="Center" Margin="0,0,0,6" Click="OnEditSpirit" />
+                                <Button Content="添加形态…" Style="{StaticResource ToolButton}" Width="196"
+                                        HorizontalAlignment="Center" Margin="0,0,0,6" Click="OnAddVariant" />
+                                <Button Content="技能池 / 学习表…" Style="{StaticResource ToolButton}" Width="196"
+                                        HorizontalAlignment="Center" Margin="0,0,0,6" Click="OnEditLearnsets" />
+                                <Button Content="技能库…" Style="{StaticResource ToolButton}" Width="196"
+                                        HorizontalAlignment="Center" Margin="0,0,0,0" Click="OnEditSkills" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SideCard}">
+                            <StackPanel>
+                                <TextBlock Text="校验" Style="{StaticResource CardTitle}" />
+                                <TextBlock x:Name="ValidationText" Text="尚未校验" Style="{StaticResource Muted}" />
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource SideCard}" Margin="0">
                             <StackPanel>
                                 <TextBlock Text="日志" Style="{StaticResource CardTitle}" />
@@ -230,7 +262,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="StatusText" Text="就绪" VerticalAlignment="Center"
                            Foreground="#BDBDBD" FontSize="11" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="只读模式 · 不写入工作区"
+                <TextBlock Grid.Column="1" Text="草稿模式 · 未应用前不写入工作区"
                            VerticalAlignment="Center" Foreground="#7A7A7A" FontSize="11" />
             </Grid>
         </Border>

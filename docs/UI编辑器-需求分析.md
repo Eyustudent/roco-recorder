@@ -675,6 +675,41 @@ E2 交付“独立 Studio 骨架 + 只读预览”，已能打开工作区、显
 
 ---
 
+## 15. E3 实施进展（2026-12-05）
+
+E3 交付“数据录入”：Studio 从只读预览升级为**草稿编辑**，支持精灵、技能、学习表三类数据，带校验、撤销、草稿副本与应用到发布（自动备份）。
+
+### 15.1 已实现
+
+- `DraftPackage`：保留原始 `JsonObject`，只改已知字段，**未知字段/未来字段写回时保留**；包装 `Spirits/Skills/Learnsets`；提供 `AddVariant/RemoveSpirit/AddSkill/RemoveSkill/ReplaceLearnsets/Validate/SaveDraft/ToJson`。
+- `SpiritEditorWindow`：编号、名称、英文名、基础名、形态名、物种 id、属性（1–2）、别名、六维、进化 from/to、描述、图标只读。
+- `SkillLibraryWindow`：搜索、表单编辑、新增/删除；删除前检查学习表引用。
+- `LearnsetEditorWindow`：DataGrid 编辑技能/方式/等级，支持添加、删除、打开技能库；保存时校验引用、方式白名单、等级 0–100、同技能不重复。
+- Studio 工具栏：选择工作区、重新加载、**撤销**、**保存草稿副本**、**应用到发布（自动备份）**、**校验**；左侧树增加 id/编号/名称过滤；右侧新增“编辑草稿”“校验”卡片；底部显示草稿状态。
+- 撤销：每次保存对话框前把整包 JSON 压栈（最多 40 步），撤销后重建草稿与预览。
+- 应用到发布：先 `Validate()` 拦截错误，确认后写 `data/compendium.json.bak-yyyyMMdd-HHmmss`，再以临时文件原子替换；不触碰图标与其他文件。
+- 自检：`--studiotest` 增加 `draftSpirits=621` 与“改名字→刷新→撤销”三态断言；`--studiodialogtest` 依次打开三个编辑窗；`--studioapplytest` 在副本上验证备份+原子替换。
+
+### 15.2 验证结果（Debug）
+
+- 构建：0 警告 0 错误。
+- `--studiotest` ok=true：species=466、draftSpirits=621、`draftEdit=before=迪莫;edited=迪莫·测试;undo=迪莫`、1100 canvas/7 卡、980 flow/7 卡、wroteFiles=false。
+- `--studiodialogtest` ok=true：`spiritEditor/learnsetEditor/skillLibrary` 均 opened。
+- `--studioapplytest` ok=true：在 `artifacts/t12/applytest-*/` 副本上改名→应用，`backupExists=true`、`tempGone=true`、`sourceUntouched=true`、重新加载读回“迪莫·应用测试”。
+- 应用前/后工作区 `data/compendium.json` 的 LastWriteTime 未变化（自检不写工作区）。
+- 截图：`artifacts/t12/studio-e3.png`。
+- 按用户要求，不跑 `--uitest/--rectest`。
+
+### 15.3 限制（留给 E4–E7）
+
+- 图片仍是只读路径；替换/裁剪/批量导入在 E4。
+- 主题/布局仍是只读预览；编辑在 E5/E6。
+- 数据编辑直接作用于单份 `compendium.json`，没有“官方基线 + 用户覆盖层”的合并；官方数据更新时需重新导入（已知限制）。
+- 没有批量编辑（按属性筛选后统一赋值、CSV 导入）与数据 diff 视图。
+- 应用到发布不检测主程序是否正在运行；写入前仅做 JSON 合法性校验与备份。
+
+---
+
 ### 变更记录
 
 | 版本 | 日期 | 说明 |
@@ -683,3 +718,4 @@ E2 交付“独立 Studio 骨架 + 只读预览”，已能打开工作区、显
 | v0.2 | 2026-12-05 | 确认独立 Studio、区块级自由画布（整个图鉴页）、980 流式兜底、E1 先行、主题/数据策略；细化 `layout@1` 与 E1/E6 |
 | v0.2.1 | 2026-12-05 | 记录 E1 实施进展、默认布局、自检结果与限制 |
 | v0.2.2 | 2026-12-05 | 记录 E2 Studio 骨架、只读预览、自检结果与限制 |
+| v0.2.3 | 2026-12-05 | 记录 E3 数据录入：草稿包、精灵/技能/学习表编辑、撤销、校验、备份应用 |

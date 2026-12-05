@@ -88,7 +88,7 @@ src/RocoRecorder.App/          外壳 exe：App、ShellWindow、托盘、自检�
 src/RocoRecorder.Recorder/     录制：WGC/GDI、Recorder(FFmpeg)、WASAPI、设置页、RecorderView
 src/RocoRecorder.Data/         compendium@1 实体、Catalog、加载校验
 src/RocoRecorder.Compendium/   图鉴列表/详情 View
-src/RocoRecorder.Studio/       开发期 UI/数据编辑器（E2 只读预览）
+src/RocoRecorder.Studio/       开发期 UI/数据编辑器（E3 数据录入）
 tools/                         开发期数据转换脚本（不随程序发布）
 docs/                          技术方案、实施记录、需求分析
 ```
@@ -99,7 +99,7 @@ docs/                          技术方案、实施记录、需求分析
 - [实施记录（T0–T11，含验收数据）](docs/阶段一-实施记录.md)
 - [阶段二实施记录（T12 数据包与图鉴）](docs/阶段二-实施记录.md)
 - [阶段二需求分析](docs/阶段二-精灵图鉴-需求分析.md)
-- [Studio UI 编辑器需求分析（E2）](docs/UI编辑器-需求分析.md)
+- [Studio UI 编辑器需求分析（E3）](docs/UI编辑器-需求分析.md)
 - [需求分析](docs/洛克王国世界-赛后复盘工具-需求分析.md)
 
 ## 已知限制
