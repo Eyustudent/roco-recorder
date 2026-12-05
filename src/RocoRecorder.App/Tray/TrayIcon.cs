@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
-using RocoRecorder.UI;
+using RocoRecorder.Shell;
 
 namespace RocoRecorder.Tray;
 
@@ -47,7 +47,7 @@ public sealed class TrayIcon : IDisposable
         Exit = 9,
     }
 
-    private readonly MainWindow _window;
+    private readonly ShellWindow _window;
     private readonly HwndSource _source;
     private NOTIFYICONDATAW _data;
     private bool _iconAdded;
@@ -55,7 +55,7 @@ public sealed class TrayIcon : IDisposable
     private bool _recording;
     private bool _disposed;
 
-    public TrayIcon(MainWindow window)
+    public TrayIcon(ShellWindow window)
     {
         _window = window;
 

@@ -1,0 +1,24 @@
+<UserControl x:Class="RocoRecorder.Compendium.CompendiumView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#1E1E1E" Foreground="#E6E6E6">
+    <Grid Margin="24">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
+            <TextBlock Text="图鉴" FontSize="14" Foreground="#8FD18F" FontWeight="SemiBold" />
+            <TextBlock Text="图鉴建设中" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <TextBlock Text="阶段二 T12 接入 compendium@1 数据包后，这里会显示精灵列表、详情与技能数据。"
+                       TextWrapping="Wrap" Foreground="#A8A8A8" Margin="0,12,0,0" TextAlignment="Center" />
+
+            <Border Background="#242424" BorderBrush="#333333" BorderThickness="1"
+                    CornerRadius="8" Padding="18" Margin="0,26,0,0">
+                <StackPanel>
+                    <TextBlock Text="数据状态" Foreground="#8FD18F" FontWeight="SemiBold" />
+                    <TextBlock x:Name="DataVersionText" Margin="0,8,0,0" Foreground="#E6E6E6" />
+                    <TextBlock x:Name="DataSummaryText" Margin="0,4,0,0" Foreground="#A8A8A8" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DataSourceText" Margin="0,4,0,0" Foreground="#6D6D6D"
+                               FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

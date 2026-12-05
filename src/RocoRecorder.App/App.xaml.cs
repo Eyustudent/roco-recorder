@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using RocoRecorder.Capture;
 using RocoRecorder.Interop;
 using RocoRecorder.Settings;
+using RocoRecorder.Shell;
 using RocoRecorder.Tray;
 using RocoRecorder.UI;
 
@@ -26,7 +27,7 @@ public partial class App : Application
     private const string ActivateEventName = @"Local\RocoRecorder.Activate";
 
     public AppSettings Settings { get; private set; } = new();
-    public MainWindow? MainWindowInstance { get; private set; }
+    public ShellWindow? MainWindowInstance { get; private set; }
 
     public App()
     {
@@ -144,6 +145,12 @@ public partial class App : Application
         if (e.Args.Contains("--uinshot"))
         {
             RunUiShot(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--navtest"))
+        {
+            RunNavTest(e.Args);
             return;
         }
 
@@ -281,7 +288,7 @@ public partial class App : Application
             WriteCrash(ex, "output-dir");
         }
 
-        MainWindowInstance = new MainWindow();
+        MainWindowInstance = new ShellWindow();
         Log("main window constructed");
         MainWindowInstance.Initialize(Settings);
         try
@@ -609,7 +616,7 @@ public partial class App : Application
         {
             var result = new Dictionary<string, object?>();
             var code = 1;
-            MainWindow? main = null;
+            ShellWindow? main = null;
             Process? targetProc = null;
             try
             {
@@ -656,7 +663,7 @@ public partial class App : Application
                     LastWindowTitle = screenMode ? string.Empty : targetTitle,
                 };
 
-                main = new MainWindow();
+                main = new ShellWindow();
                 main.Initialize(settings);
                 main.Show();
                 result["screenMode"] = screenMode;
@@ -885,6 +892,105 @@ public partial class App : Application
         });
     }
 
+    /// <summary>T11：导航自检，确认默认停在录制页、可切到图鉴占位页并切回。</summary>
+    private void RunNavTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--navtest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("navtest.json");
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var result = new Dictionary<string, object?>();
+            var code = 1;
+            ShellWindow? main = null;
+            try
+            {
+                var assets = Path.Combine(Path.GetDirectoryName(outputPath)!, "navtest-assets");
+                Directory.CreateDirectory(assets);
+                SettingsStore.DirectoryOverride = Path.Combine(assets, "settings-navtest");
+
+                main = new ShellWindow
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                main.Initialize(new AppSettings
+                {
+                    OutputDirectory = assets,
+                    CountdownSeconds = 0,
+                    Fps = 30,
+                });
+                main.Show();
+                await Task.Delay(700);
+
+                // 托盘仍由外壳持有：构造/销毁一次，确认拆分后托盘链路可用。
+                using (var tray = new TrayIcon(main))
+                {
+                    result["trayCreated"] = true;
+                    await Task.Delay(200);
+                }
+
+                result["defaultRecorderVisible"] = main.IsRecorderVisibleForTest;
+                result["defaultCompendiumVisible"] = main.IsCompendiumVisibleForTest;
+                result["dataVersion"] = main.CompendiumDataVersionForTest;
+                var defaultOk = main.IsRecorderVisibleForTest && !main.IsCompendiumVisibleForTest;
+
+                main.SelectCompendiumForTest();
+                await Task.Delay(400);
+                result["compendiumVisible"] = main.IsCompendiumVisibleForTest;
+                result["recorderHidden"] = !main.IsRecorderVisibleForTest;
+                var compendiumOk = main.IsCompendiumVisibleForTest && !main.IsRecorderVisibleForTest;
+
+                main.SelectRecorderForTest();
+                await Task.Delay(400);
+                var backOk = main.IsRecorderVisibleForTest && !main.IsCompendiumVisibleForTest;
+                result["backToRecorder"] = backOk;
+
+                var versionOk = !string.IsNullOrWhiteSpace(main.CompendiumDataVersionForTest);
+                var ok = defaultOk && compendiumOk && backOk && versionOk;
+                result["defaultOk"] = defaultOk;
+                result["compendiumOk"] = compendiumOk;
+                result["versionOk"] = versionOk;
+                result["ok"] = ok;
+                code = ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                WriteCrash(ex, "navtest");
+                result["error"] = ex.Message;
+            }
+            finally
+            {
+                try
+                {
+                    main?.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                    File.WriteAllText(outputPath,
+                        JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                }
+                catch
+                {
+                    // ignored
+                }
+
+                Shutdown(code);
+            }
+        });
+    }
+
     /// <summary>调试：把主窗口离屏渲染成 PNG，用于人工核对配色与布局。</summary>
     private void RunUiShot(string[] args)
     {
@@ -907,7 +1013,7 @@ public partial class App : Application
                 };
                 Directory.CreateDirectory(settings.OutputDirectory);
 
-                var window = new UI.MainWindow
+                var window = new ShellWindow
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -4000,
@@ -922,6 +1028,12 @@ public partial class App : Application
                 {
                     window.UseScreenModeForTest(true);
                     await Task.Delay(500);
+                }
+
+                if (args.Contains("compendium:1"))
+                {
+                    window.SelectCompendiumForTest();
+                    await Task.Delay(400);
                 }
 
                 var root = (FrameworkElement)window.Content;
@@ -976,7 +1088,7 @@ public partial class App : Application
                 Directory.CreateDirectory(assets);
                 SettingsStore.DirectoryOverride = Path.Combine(root, "settings-hotkey");
 
-                var main = new UI.MainWindow
+                var main = new ShellWindow
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -4000,

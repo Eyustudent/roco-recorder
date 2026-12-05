@@ -17,8 +17,14 @@
     <Product>洛克王国世界 录屏</Product>
     <AssemblyTitle>RocoRecorder · 洛克王国世界录屏</AssemblyTitle>
     <Company>RocoRecorder</Company>
-    <Description>窗口/整屏录制工具：WGC/GDI 捕获 + WASAPI 系统声音 + FFmpeg 编码</Description>
+    <Description>窗口/整屏录制工具：WGC/GDI 捕获 + WASAPI 系统声音 + FFmpeg 编码，并为精灵图鉴预留外壳</Description>
     <Copyright>© 2026 RocoRecorder</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RocoRecorder.Recorder\RocoRecorder.Recorder.csproj" />
+    <ProjectReference Include="..\RocoRecorder.Compendium\RocoRecorder.Compendium.csproj" />
+    <ProjectReference Include="..\RocoRecorder.Data\RocoRecorder.Data.csproj" />
+  </ItemGroup>
 
 </Project>

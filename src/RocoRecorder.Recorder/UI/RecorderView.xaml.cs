@@ -1,17 +1,17 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RocoRecorder.Capture;
-using RocoRecorder.Input;
 using RocoRecorder.Settings;
 
 namespace RocoRecorder.UI;
 
-public partial class MainWindow : Window
+public partial class RecorderView : UserControl
 {
     private AppSettings _settings = new();
     private WgcCapture? _capture;
@@ -19,8 +19,6 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _fpsTimer;
     private int _framesThisSecond;
     private int _framesLastSecond;
-    private bool _allowClose;
-    private bool _closing;
 
     private Recorder? _recorder;
     private bool _recordingPending;
@@ -35,7 +33,6 @@ public partial class MainWindow : Window
     private Task? _stopTask;
     private readonly DispatcherTimer _recordTimer;
 
-    private HotkeyManager? _hotkeys;
     private RecordingIndicator? _indicator;
     private bool _countdownActive;
     private int _diskTicks;
@@ -46,7 +43,10 @@ public partial class MainWindow : Window
     /// <summary>托盘气泡通知（由 TrayIcon 订阅）。</summary>
     public event Action<string, string>? NotifyRequested;
 
-    public MainWindow()
+    /// <summary>请求外壳打开设置页（设置仍由 Shell 持有）。</summary>
+    public event Action? SettingsRequested;
+
+    public RecorderView()
     {
         InitializeComponent();
 
@@ -76,8 +76,6 @@ public partial class MainWindow : Window
                 CheckDiskDuringRecording();
             }
         };
-
-        Closing += OnClosing;
     }
 
     public void Initialize(AppSettings settings)
@@ -88,7 +86,9 @@ public partial class MainWindow : Window
         RefreshWindows();
     }
 
-    /// <summary>把当前设置同步到主窗口控件（初始化与设置页保存后调用）。</summary>
+    /// <summary>把当前设置同步到录制面板（初始化与设置页保存后调用）。</summary>
+    public void RefreshSettings() => ApplySettingsToUi();
+
     private void ApplySettingsToUi()
     {
         var kbps = Math.Clamp(_settings.VideoBitrateKbps, 500, 100_000);
@@ -97,44 +97,8 @@ public partial class MainWindow : Window
             $"{kbps} kbps ≈ {perMinuteMb:F0} MB/分钟（视频，另加 192 kbps 音频）";
     }
 
-    public void OpenSettings()
-    {
-        var saved = SettingsWindow.ShowFor(this, _settings);
-        if (saved == true)
-        {
-            ApplySettingsToUi();
-            StatusText.Text = "设置已保存";
-        }
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-
-        try
-        {
-            _hotkeys = new HotkeyManager(this);
-            _hotkeys.StartPressed += OnHotkeyStart;
-            _hotkeys.StopPressed += OnHotkeyStop;
-
-            var errors = new[] { _hotkeys.StartError, _hotkeys.StopError }
-                .Where(x => !string.IsNullOrEmpty(x))
-                .ToArray();
-            if (errors.Length > 0)
-            {
-                StatusText.Text = "热键注册失败：" + string.Join("；", errors);
-            }
-            else
-            {
-                StatusText.Text = "就绪：F9 开始录制，F10 停止录制";
-            }
-        }
-        catch (Exception ex)
-        {
-            CaptureLog.Write("hotkey init failed: " + ex);
-            StatusText.Text = "热键不可用：" + ex.Message;
-        }
-    }
+    /// <summary>供外壳/测试写入状态栏。</summary>
+    public void SetStatus(string text) => StatusText.Text = text;
 
     /// <summary>提示音 + 托盘通知（都可以在设置里关闭）。</summary>
     private void NotifyUser(string title, string text)
@@ -211,9 +175,10 @@ public partial class MainWindow : Window
         StopRecording();
     }
 
-    private void OnHotkeyStart()
+    /// <summary>F9 / 热键入口：先倒计时，再开始录制。</summary>
+    public void StartRecordingWithCountdown()
     {
-        Capture.CaptureLog.Write("hotkey F9 received");
+        CaptureLog.Write("hotkey F9 received");
         if (_recording || _startingRecord || _recordFinishing || _recordingPending || _countdownActive)
         {
             return;
@@ -222,7 +187,8 @@ public partial class MainWindow : Window
         _ = StartRecordingWithCountdownAsync();
     }
 
-    private void OnHotkeyStop()
+    /// <summary>F10 / 热键入口：停止录制。</summary>
+    public void StopRecordingFromHotkey()
     {
         if (_recording || _startingRecord)
         {
@@ -252,11 +218,6 @@ public partial class MainWindow : Window
         ?? "null";
 
     public bool RecordingActive => _recording;
-
-    public string HotkeyStateForTest =>
-        _hotkeys is null
-            ? "none"
-            : $"{_hotkeys.StartError ?? "ok"}|{_hotkeys.StopError ?? "ok"}";
 
     public string? SelectedTitle => SelectedWindow?.Title;
 
@@ -303,7 +264,7 @@ public partial class MainWindow : Window
             StatusText.Text = $"{seconds} 秒后开始录制…";
             try
             {
-                await CountdownWindow.ShowAsync(this, seconds);
+                await CountdownWindow.ShowAsync(Window.GetWindow(this), seconds);
             }
             catch (Exception ex)
             {
@@ -766,9 +727,10 @@ public partial class MainWindow : Window
     private void ApplyCapturePrivacy(IntPtr targetHwnd)
     {
         _ = targetHwnd;
-        // 把主窗口自身从捕获中排除：整屏录制/预览时避免“窗口套窗口”的递归预览，
+        // 把宿主窗口自身从捕获中排除：整屏录制/预览时避免“窗口套窗口”的递归预览，
         // 也保证本程序界面不会出现在最终录像里。
-        var self = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var host = Window.GetWindow(this);
+        var self = host is null ? IntPtr.Zero : new WindowInteropHelper(host).Handle;
         if (self == IntPtr.Zero)
         {
             return;
@@ -786,7 +748,8 @@ public partial class MainWindow : Window
 
     private void ClearCapturePrivacy()
     {
-        var self = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var host = Window.GetWindow(this);
+        var self = host is null ? IntPtr.Zero : new WindowInteropHelper(host).Handle;
         if (self != IntPtr.Zero)
         {
             Interop.NativeMethods.SetWindowDisplayAffinity(self, 0);
@@ -889,100 +852,13 @@ public partial class MainWindow : Window
 
     private bool _closeRequested;
 
-    public void OpenOutputDirectory()
-    {
-        try
-        {
-            Directory.CreateDirectory(_settings.OutputDirectory);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_settings.OutputDirectory}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "无法打开目录：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private void OnSettingsClick(object sender, RoutedEventArgs e) => OpenSettings();
-
-    /// <summary>切换录像保存目录（设置页与测试共用；录制中禁止）。</summary>
-    public bool SetOutputDirectory(string directory)
-    {
-        if (_recording || _startingRecord)
-        {
-            MessageBox.Show(this, "录制中不能更改保存位置，请先停止录制。", "提示",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            return false;
-        }
-
-        try
-        {
-            Directory.CreateDirectory(directory);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "无法使用该目录：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            return false;
-        }
-
-        _settings.OutputDirectory = directory;
-        SettingsStore.Save(_settings);
-        StatusText.Text = "录像保存位置已改为：" + _settings.OutputDirectory;
-        CaptureLog.Write("output directory changed: " + _settings.OutputDirectory);
-        return true;
-    }
-
-    public void ShowFromTray()
-    {
-        Show();
-        WindowState = WindowState.Normal;
-        Activate();
-    }
-
-    public void RequestExit()
-    {
-        _allowClose = true;
-        Close();
-    }
-
-    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
-    {
-        if (_closing)
-        {
-            return;
-        }
-
-        _closing = true;
-        _closeRequested = true;
-        DisposeCapture();
-
-        if (!_allowClose && Application.Current is App app && app.MainWindowInstance is not null && _settings.CloseToTray)
-        {
-            // 仅当用户显式开启“关闭到托盘”时才隐藏；默认关闭窗口即退出进程。
-            e.Cancel = true;
-            Hide();
-            _closing = false;
-            return;
-        }
-    }
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
     public void DisposeCapture()
     {
         // 退出前同步等待录制收尾（remux 可能要几秒），避免进程退出杀掉 ffmpeg 留下半截 MP4。
+        _closeRequested = true;
         _recordingPending = false;
-        try
-        {
-            _hotkeys?.Dispose();
-        }
-        catch
-        {
-            // ignored
-        }
-
-        _hotkeys = null;
 
         try
         {
