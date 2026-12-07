@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RocoRecorder.Capture;
+using RocoRecorder.Interop;
 using RocoRecorder.Settings;
 
 namespace RocoRecorder.UI;
@@ -808,10 +809,20 @@ public partial class RecorderView : UserControl
 
         if (!ScreenMode && window!.IsMinimized)
         {
-            // 最小化窗口也能出现在列表里；开始预览时自动还原，避免捕获黑屏。
-            WindowEnumerator.Restore(window);
+            // 最小化窗口恢复为普通窗口，但不激活、不抢焦点；仍会从任务栏出现。
+            if (!WindowEnumerator.Restore(window))
+            {
+                StatusText.Text = "无法还原目标窗口，请手动还原后再开始预览";
+                return;
+            }
+
             Thread.Sleep(300);
             window = SelectedWindow ?? window;
+            if (NativeMethods.IsIconic(window.Handle))
+            {
+                StatusText.Text = "目标窗口仍在最小化，请手动还原后再开始预览";
+                return;
+            }
         }
 
         if (!WgcCapture.IsSupported)

@@ -1,6 +1,6 @@
 # RocoRecorder · 洛克王国世界录屏
 
-窗口 / 整屏录制工具：Windows Graphics Capture + GDI 回退捕获，WASAPI 系统声音，FFmpeg 编码（MKV 录制 → 停止后转 MP4）。v0.3.1 起只保留录制模块，原图鉴/对比/收藏功能归档在 tag `v0.2.0-full`。
+窗口 / 整屏录制工具：Windows Graphics Capture + GDI 回退捕获，WASAPI 系统声音，FFmpeg 编码（MKV 录制 → 停止后转 MP4）。v0.3.2 起只保留录制模块，原图鉴/对比/收藏功能归档在 tag `v0.2.0-full`。
 
 ## 功能
 
@@ -44,13 +44,13 @@ dotnet build .\RocoRecorder.sln -c Debug
 dotnet publish .\src\RocoRecorder.App\RocoRecorder.App.csproj -c Release -r win-x64 `
   --self-contained true -p:PublishSingleFile=true `
   -p:IncludeNativeLibrariesForSelfExtract=false -p:EnableCompressionInSingleFile=true `
-  -p:DebugType=None -p:DebugSymbols=false -o .\dist\RocoRecorder-v0.3.1-win-x64
+  -p:DebugType=None -p:DebugSymbols=false -o .\dist\RocoRecorder-v0.3.2-win-x64
 ```
 
 发布目录结构：
 
 ```
-RocoRecorder-v0.3.1-win-x64\
+RocoRecorder-v0.3.2-win-x64\
   RocoRecorder.exe
   D3DCompiler_47_cor3.dll
   PenImc_cor3.dll
@@ -65,7 +65,7 @@ RocoRecorder-v0.3.1-win-x64\
 
 ## 使用
 
-1. 启动后托盘常驻；选择窗口或勾选「录全屏」→「开始预览」确认画面。最小化窗口也会列在下拉里（标注「最小化」），选中后开始预览会自动还原。预览期间自动检测对局：出现「确认首发」自动开录，出现「我方战况」3 秒后自动停止。
+1. 启动后托盘常驻；选择窗口或勾选「录全屏」→「开始预览」确认画面。最小化窗口也会列在下拉里（标注「最小化」），选中后开始预览会自动还原为普通窗口，不会最大化，也不会抢焦点。预览期间自动检测对局：出现「确认首发」自动开录，出现「我方战况」3 秒后自动停止。
 2. 也可 `F9` 手动开始、`F10` 手动停止；异常局（掉线/闪退）不会自动停，请按 `F10`。
 3. 录制中可最小化到托盘；停止后自动转 MP4 并写入保存目录（默认 `视频\洛克王国复盘`）。
 
