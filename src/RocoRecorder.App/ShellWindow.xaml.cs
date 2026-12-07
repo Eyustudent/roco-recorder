@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using RocoRecorder.Capture;
-using RocoRecorder.Compendium;
 using RocoRecorder.Input;
 using RocoRecorder.Settings;
 using RocoRecorder.UI;
@@ -11,8 +9,8 @@ using RocoRecorder.UI;
 namespace RocoRecorder.Shell;
 
 /// <summary>
-/// 程序外壳：左侧导航（录制 / 图鉴）+ 右侧内容区。
-/// 托盘、单实例、全局设置、崩溃恢复仍由 App 持有；F9/F10 热键由本窗口注册。
+/// 录制版外壳：只承载 RecorderView。托盘、单实例、全局设置、崩溃恢复由 App 持有；
+/// F9/F10 热键由本窗口注册。
 /// </summary>
 public partial class ShellWindow : Window
 {
@@ -28,9 +26,7 @@ public partial class ShellWindow : Window
     public ShellWindow()
     {
         InitializeComponent();
-        CompendiumTheme.Apply(this, ThemeStore.Load());
 
-        // 录制面板仍只负责录制；通知/状态变化由外壳转发给托盘。
         Recorder.PreviewStateChanged += v => PreviewStateChanged?.Invoke(v);
         Recorder.RecordingStateChanged += v => RecordingStateChanged?.Invoke(v);
         Recorder.NotifyRequested += (title, text) => NotifyRequested?.Invoke(title, text);
@@ -42,26 +38,6 @@ public partial class ShellWindow : Window
     {
         _settings = settings;
         Recorder.Initialize(settings);
-        UpdateDataVersion();
-    }
-
-    private void UpdateDataVersion()
-    {
-        Compendium.Refresh();
-        DataVersionText.Text = "数据版本：" + Compendium.DataVersion;
-    }
-
-    private void OnNavChecked(object sender, RoutedEventArgs e)
-    {
-        if (Recorder is null || Compendium is null)
-        {
-            // XAML 解析阶段 IsChecked=True 先于内容区字段赋值，默认布局由 XAML 保证。
-            return;
-        }
-
-        var showCompendium = ReferenceEquals(sender, CompendiumNav);
-        Recorder.Visibility = showCompendium ? Visibility.Collapsed : Visibility.Visible;
-        Compendium.Visibility = showCompendium ? Visibility.Visible : Visibility.Collapsed;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -182,7 +158,6 @@ public partial class ShellWindow : Window
             if (!_allowClose && Application.Current is App app &&
                 app.MainWindowInstance is not null && _settings.CloseToTray)
             {
-                // 仅当用户显式开启“关闭到托盘”时才隐藏；默认关闭窗口即退出进程。
                 e.Cancel = true;
                 Hide();
             }
@@ -208,7 +183,7 @@ public partial class ShellWindow : Window
         Recorder.DisposeCapture();
     }
 
-    // ---- 自检/诊断转发（--uitest / --hotkeytest / --uinshot） ----
+    // ---- 自检/诊断转发（--uitest / --hotkeytest / --autorecordlive） ----
 
     public int WindowCount => Recorder.WindowCount;
 
@@ -238,170 +213,4 @@ public partial class ShellWindow : Window
     public string StatusSnapshot => Recorder.StatusSnapshot;
 
     public bool IsBusy => Recorder.IsBusy;
-
-    // ---- 导航自检（--navtest）：验证默认录制页与“图鉴”切换 ----
-
-    public bool IsRecorderVisibleForTest => Recorder.Visibility == Visibility.Visible;
-
-    public bool IsCompendiumVisibleForTest => Compendium.Visibility == Visibility.Visible;
-
-    public string CompendiumDataVersionForTest => Compendium.DataVersion;
-
-    public void SelectCompendiumForTest() => CompendiumNav.IsChecked = true;
-
-    public void SelectRecorderForTest() => RecorderNav.IsChecked = true;
-
-    // ---- 图鉴自检（--compendiumtest）：数据加载、详情、变体、虚拟化 ----
-
-    public int CompendiumSpeciesCountForTest => Compendium.SpeciesCountForTest;
-
-    public string CompendiumPageModeForTest => Compendium.PageModeForTest;
-
-    public int CompendiumRealizedRowsForTest => Compendium.RealizedRowCountForTest;
-
-    public string CompendiumDetailTitleForTest => Compendium.DetailTitleForTest;
-
-    public int CompendiumSkillCountForTest => Compendium.SkillCountForTest;
-
-    public string CompendiumFirstSkillForTest => Compendium.FirstSkillForTest;
-
-    public int CompendiumVariantCountForTest => Compendium.VariantCountForTest;
-
-    public long CompendiumLoadMillisecondsForTest => Compendium.LoadMillisecondsForTest;
-
-    public string CompendiumSelectForTest(string id) => Compendium.SelectSpiritForTest(id);
-
-    public int CompendiumFilterCountForTest(string keyword, string type) =>
-        Compendium.FilterCountForTest(keyword, type);
-
-    public string CompendiumClickFirstRowForTest() => Compendium.ClickFirstRowForTest();
-
-    public string CompendiumShowSpiritForTest(string id) => Compendium.ShowSpiritForTest(id);
-
-    public string CompendiumMoveSpeciesForTest(int delta) => Compendium.MoveSpeciesForTest(delta);
-
-    public void CompendiumScrollToSkillsForTest() => Compendium.ScrollToSkillsForTest();
-
-    // ---- T13 自检：排序、清空筛选、技能图鉴、属性占位 ----
-
-    public int CompendiumSetSortForTest(string sort) => Compendium.SetSortForTest(sort);
-
-    public string CompendiumFirstVisibleSpiritForTest => Compendium.FirstVisibleSpiritForTest;
-
-    public int CompendiumFirstVisibleDexForTest => Compendium.FirstVisibleDexForTest;
-
-    public int CompendiumFirstVisibleTotalForTest => Compendium.FirstVisibleTotalForTest;
-
-    public int CompendiumFilteredCountForTest => Compendium.FilteredCountForTest;
-
-    public int CompendiumTotalSpiritCountForTest => Compendium.TotalSpiritCountForTest;
-
-    public int CompendiumClearFiltersForTest() => Compendium.ClearFiltersForTest();
-
-    public string CompendiumShowTabForTest(string tab) => Compendium.ShowTabForTest(tab);
-
-    public string CompendiumTabForTest => Compendium.TabForTest;
-
-    public int CompendiumSkillCatalogCountForTest => Compendium.SkillCatalogCountForTest;
-
-    public string CompendiumOpenFirstSkillForTest() => Compendium.OpenFirstSkillForTest();
-
-    public string CompendiumSkillPageModeForTest => Compendium.SkillPageModeForTest;
-
-    public string CompendiumBackFromSkillDetailForTest() => Compendium.BackFromSkillDetailForTest();
-
-    public int CompendiumSkillLearnerCountForTest => Compendium.SkillLearnerCountForTest;
-
-    public string CompendiumFirstSkillLearnerForTest => Compendium.FirstSkillLearnerForTest;
-
-    public string CompendiumOpenFirstLearnerForTest() => Compendium.OpenFirstLearnerForTest();
-
-    public string CompendiumBackToSkillForTest() => Compendium.BackToSkillForTest();
-
-    public int CompendiumSkillFilterCountForTest(string keyword, string? type, string? category) =>
-        Compendium.SkillFilterCountForTest(keyword, type, category);
-
-    public int CompendiumClearSkillFiltersForTest() => Compendium.ClearSkillFiltersForTest();
-
-    public string CompendiumTypePlaceholderForTest => Compendium.TypePlaceholderForTest;
-
-    public int CompendiumTypeBadgeCountForTest => Compendium.TypeBadgeCountForTest;
-
-    public string CompendiumTypeViewForTest => Compendium.TypeViewForTest;
-
-    public int CompendiumTypeMatrixRowCountForTest => Compendium.TypeMatrixRowCountForTest;
-
-    public int CompendiumTypeMatrixCellCountForTest => Compendium.TypeMatrixCellCountForTest;
-
-    public string CompendiumTypeMultiplierForTest(string attacker, string defender) =>
-        Compendium.TypeMultiplierForTest(attacker, defender);
-
-    public string CompendiumSetTypeViewForTest(string view) => Compendium.SetTypeViewForTest(view);
-
-    public string CompendiumCompareFirstForTest(int count) => Compendium.CompareFirstForTest(count);
-
-    public string CompendiumCompareSpiritsForTest(string[] ids) => Compendium.CompareSpiritsForTest(ids);
-
-    public int CompendiumCompareCountForTest => Compendium.CompareCountForTest;
-
-    public string CompendiumCompareNamesForTest => Compendium.CompareNamesForTest;
-
-    public string CompendiumCompareBaselineForTest => Compendium.CompareBaselineForTest;
-
-    public int CompendiumCompareColumnCountForTest => Compendium.CompareColumnCountForTest;
-
-    public int CompendiumCompareCommonCountForTest => Compendium.CompareCommonCountForTest;
-
-    public int CompendiumCompareUniqueCountForTest(int index) => Compendium.CompareUniqueCountForTest(index);
-
-    public string CompendiumCompareStatForTest(string label, int index) =>
-        Compendium.CompareStatForTest(label, index);
-
-    public void CompendiumSetCompareBaselineForTest(string id) =>
-        Compendium.SetCompareBaselineForTest(id);
-
-    public void CompendiumCompareRemoveForTest(string id) => Compendium.CompareRemoveForTest(id);
-
-    public void CompendiumCompareClearForTest() => Compendium.CompareClearForTest();
-
-    public int CompendiumToggleSpiritFavoriteForTest(string id) =>
-        Compendium.ToggleSpiritFavoriteForTest(id);
-
-    public int CompendiumToggleSkillFavoriteForTest(string id) =>
-        Compendium.ToggleSkillFavoriteForTest(id);
-
-    public int CompendiumFavoriteSpiritCountForTest => Compendium.FavoriteSpiritCountForTest;
-
-    public int CompendiumFavoriteSkillCountForTest => Compendium.FavoriteSkillCountForTest;
-
-    public int CompendiumRecentSpiritCountForTest => Compendium.RecentSpiritCountForTest;
-
-    public int CompendiumRecentSkillCountForTest => Compendium.RecentSkillCountForTest;
-
-    public string CompendiumFavoriteSpiritGroupForTest(string id) =>
-        Compendium.FavoriteSpiritGroupForTest(id);
-
-    public string CompendiumFavoriteSkillGroupForTest(string id) =>
-        Compendium.FavoriteSkillGroupForTest(id);
-
-    public void CompendiumSetSpiritFavoriteGroupForTest(string id, string group) =>
-        Compendium.SetSpiritFavoriteGroupForTest(id, group);
-
-    public int CompendiumSetScopeForTest(string scope) => Compendium.SetScopeForTest(scope);
-
-    public int CompendiumSetSkillScopeForTest(string scope) => Compendium.SetSkillScopeForTest(scope);
-
-    public void CompendiumClearFavoritesForTest() => Compendium.ClearFavoritesForTest();
-
-    public string CompendiumLayoutModeForTest => Compendium.LayoutModeForTest;
-
-    public int CompendiumLayoutCardCountForTest => Compendium.LayoutCardCountForTest;
-
-    public double CompendiumLayoutListWidthForTest => Compendium.LayoutListWidthForTest;
-
-    public string CompendiumAccentHexForTest => Compendium.AccentHexForTest;
-
-    public void CompendiumApplyThemeForTest(ThemeConfig config) => Compendium.ApplyThemeForTest(config);
-
-    public void CompendiumApplyLayoutForTest(CompendiumLayout layout) => Compendium.ApplyLayoutForTest(layout);
 }

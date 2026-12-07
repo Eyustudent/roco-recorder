@@ -6,7 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using RocoRecorder.Capture;
-using RocoRecorder.Compendium;
 using RocoRecorder.Interop;
 using RocoRecorder.Settings;
 using RocoRecorder.Shell;
@@ -152,30 +151,6 @@ public partial class App : Application
         if (e.Args.Contains("--settingsshot"))
         {
             RunSettingsShot(e.Args);
-            return;
-        }
-
-        if (e.Args.Contains("--uinshot"))
-        {
-            RunUiShot(e.Args);
-            return;
-        }
-
-        if (e.Args.Contains("--navtest"))
-        {
-            RunNavTest(e.Args);
-            return;
-        }
-
-        if (e.Args.Contains("--compendiumtest"))
-        {
-            RunCompendiumTest(e.Args);
-            return;
-        }
-
-        if (e.Args.Contains("--themetest") || e.Args.Contains("--layouttest"))
-        {
-            RunThemeLayoutTest(e.Args);
             return;
         }
 
@@ -1212,6 +1187,8 @@ public partial class App : Application
     }
 
     /// <summary>T11：导航自检，确认默认停在录制页、可切到图鉴占位页并切回。</summary>
+    // 图鉴与 UI 编辑器的自检代码已从录制版移除（历史版本见 tag v0.2.0-full）。
+#if false
     private void RunNavTest(string[] args)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -1928,6 +1905,8 @@ public partial class App : Application
     }
 
     /// <summary>T10 联调（E-R-01）：用模拟 F9/F10 跑完整热键录制流程，测延迟并检查产物。</summary>
+#endif
+
     private void RunHotkeyTest(string[] args)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
