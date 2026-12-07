@@ -101,6 +101,18 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--autorecordtest"))
+        {
+            RunAutoRecordTest(e.Args);
+            return;
+        }
+
+        if (e.Args.Contains("--autorecordlive"))
+        {
+            RunAutoRecordLiveTest(e.Args);
+            return;
+        }
+
         if (e.Args.Contains("--rectest"))
         {
             RunRecordingSelfTest(e.Args);
@@ -489,6 +501,300 @@ public partial class App : Application
 
             Shutdown(code);
         });
+    }
+
+    /// <summary>
+    /// 自动录制离线自检：识别两张参考帧 + 验证开始/停止/保护期/冷却状态机。
+    /// 用法：--autorecordtest result.json [confirm.png] [result.png]
+    /// </summary>
+    private void RunAutoRecordTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--autorecordtest");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("autorecordtest-result.json");
+        var startPath = index + 2 < args.Length ? Path.GetFullPath(args[index + 2]) : null;
+        var endPath = index + 3 < args.Length ? Path.GetFullPath(args[index + 3]) : null;
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var code = 1;
+            try
+            {
+                var result = await Task.Run(() => RunAutoRecordChecks(startPath, endPath));
+                Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                File.WriteAllText(outputPath, JsonSerializer.Serialize(
+                    result,
+                    new JsonSerializerOptions { WriteIndented = true }));
+                code = result.Ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                WriteCrash(ex, "autorecordtest");
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                    File.WriteAllText(outputPath, JsonSerializer.Serialize(new
+                    {
+                        ok = false,
+                        error = ex.ToString()
+                    }, new JsonSerializerOptions { WriteIndented = true }));
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+
+            Shutdown(code);
+        });
+    }
+
+    private static AutoRecordTestResult RunAutoRecordChecks(string? startPath, string? endPath)
+    {
+        var result = new AutoRecordTestResult();
+        using var detector = new AutoRecordDetector();
+        result.OcrAvailable = detector.IsAvailable;
+
+        if (detector.IsAvailable && startPath is not null && endPath is not null &&
+            File.Exists(startPath) && File.Exists(endPath))
+        {
+            var startBitmap = LoadBitmap(startPath);
+            var endBitmap = LoadBitmap(endPath);
+
+            var start = detector.Analyze(new CaptureFrame(
+                startBitmap.Pixels, startBitmap.Width, startBitmap.Height, TimeSpan.Zero));
+            var end = detector.Analyze(new CaptureFrame(
+                endBitmap.Pixels, endBitmap.Width, endBitmap.Height, TimeSpan.Zero));
+
+            result.StartDetected = start.ConfirmFirst;
+            result.StartText = start.StartText;
+            result.StartMs = start.ElapsedMs;
+            result.EndDetected = end.BattleResult;
+            result.EndText = end.ResultText;
+            result.EndMs = end.ElapsedMs;
+        }
+
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Local);
+        var machine = new AutoRecordStateMachine();
+        result.FirstStart = machine.OnTrigger(AutoRecordTrigger.ConfirmFirst, false, false, now);
+        result.SecondStart = machine.OnTrigger(AutoRecordTrigger.ConfirmFirst, false, false, now.AddSeconds(1));
+        machine.OnRecordingStarted(now.AddSeconds(1));
+        result.EarlyStop = machine.OnTrigger(AutoRecordTrigger.BattleResult, true, false, now.AddSeconds(2));
+        result.NormalStop = machine.OnTrigger(AutoRecordTrigger.BattleResult, true, false, now.AddSeconds(7));
+        result.DuplicateStop = machine.OnTrigger(AutoRecordTrigger.BattleResult, true, false, now.AddSeconds(8));
+        machine.OnRecordingStopped(now.AddSeconds(8));
+        result.CooldownStart = machine.OnTrigger(AutoRecordTrigger.ConfirmFirst, false, false, now.AddSeconds(9));
+        result.Restart = machine.OnTrigger(AutoRecordTrigger.ConfirmFirst, false, false, now.AddSeconds(14));
+
+        result.Ok = (!detector.IsAvailable ||
+                     (startPath is null && endPath is null) ||
+                     (result.StartDetected && result.EndDetected)) &&
+                    result.FirstStart == AutoRecordAction.Start &&
+                    result.SecondStart == AutoRecordAction.None &&
+                    result.EarlyStop == AutoRecordAction.None &&
+                    result.NormalStop == AutoRecordAction.Stop &&
+                    result.DuplicateStop == AutoRecordAction.None &&
+                    result.CooldownStart == AutoRecordAction.None &&
+                    result.Restart == AutoRecordAction.Start;
+        return result;
+    }
+
+    private static ImageSource LoadImageSource(string path)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.UriSource = new Uri(path);
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    private static (byte[] Pixels, int Width, int Height) LoadBitmap(string path)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.UriSource = new Uri(path);
+        image.EndInit();
+        image.Freeze();
+
+        var converted = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+        converted.Freeze();
+        var width = converted.PixelWidth;
+        var height = converted.PixelHeight;
+        var stride = width * 4;
+        var pixels = new byte[stride * height];
+        converted.CopyPixels(pixels, stride, 0);
+        return (pixels, width, height);
+    }
+
+    private sealed class AutoRecordTestResult
+    {
+        public bool Ok { get; set; }
+        public bool OcrAvailable { get; set; }
+        public bool StartDetected { get; set; }
+        public string StartText { get; set; } = string.Empty;
+        public long StartMs { get; set; }
+        public bool EndDetected { get; set; }
+        public string EndText { get; set; } = string.Empty;
+        public long EndMs { get; set; }
+        public AutoRecordAction FirstStart { get; set; }
+        public AutoRecordAction SecondStart { get; set; }
+        public AutoRecordAction EarlyStop { get; set; }
+        public AutoRecordAction NormalStop { get; set; }
+        public AutoRecordAction DuplicateStop { get; set; }
+        public AutoRecordAction CooldownStart { get; set; }
+        public AutoRecordAction Restart { get; set; }
+    }
+
+    /// <summary>
+    /// 端到端自动录制自检：目标窗口先显示“确认首发”，随后切换成“我方战况”，
+    /// 验证预览→自动开录→3 秒延迟→自动停止→MP4 落盘。
+    /// 用法：--autorecordlive result.json "窗口标题"
+    /// </summary>
+    private void RunAutoRecordLiveTest(string[] args)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var index = Array.IndexOf(args, "--autorecordlive");
+        var outputPath = index >= 0 && index + 1 < args.Length
+            ? Path.GetFullPath(args[index + 1])
+            : Path.GetFullPath("autorecordlive-result.json");
+        var title = index + 2 < args.Length ? args[index + 2] : "RocoRecorder AutoRecord Demo";
+
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var code = 1;
+            var original = SettingsStore.Load();
+            try
+            {
+                var root = Path.Combine(Path.GetDirectoryName(outputPath)!, "autorecord-live");
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+
+                Directory.CreateDirectory(root);
+                var settings = new AppSettings
+                {
+                    OutputDirectory = root,
+                    Fps = 30,
+                    CountdownSeconds = 0,
+                    CaptureAudio = false,
+                    ConvertToMp4 = true,
+                    ShowIndicator = false,
+                    BeepEnabled = false,
+                    NotifyEnabled = false,
+                };
+
+                var window = new ShellWindow
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -4000,
+                    Top = -4000,
+                    ShowInTaskbar = false,
+                };
+                window.Initialize(settings);
+                window.Show();
+                await Task.Delay(600);
+
+                var result = new AutoRecordLiveResult();
+                result.Selected = window.SelectRecorderWindowForTest(title);
+                if (!result.Selected)
+                {
+                    result.Status = "未找到测试窗口：" + title;
+                }
+                else
+                {
+                    window.StartRecorderPreviewForTest();
+                    var watch = Stopwatch.StartNew();
+                    while (!window.RecordingActive && watch.Elapsed < TimeSpan.FromSeconds(20))
+                    {
+                        await Task.Delay(200);
+                    }
+
+                    result.Started = window.RecordingActive;
+                    result.StartMs = watch.ElapsedMilliseconds;
+
+                    if (result.Started)
+                    {
+                        var stopWatch = Stopwatch.StartNew();
+                        while (window.IsBusy && stopWatch.Elapsed < TimeSpan.FromSeconds(45))
+                        {
+                            await Task.Delay(200);
+                        }
+
+                        result.Stopped = !window.IsBusy;
+                        result.AutoStopped = window.RecorderAutoStopTriggeredForTest;
+                        result.StopMs = stopWatch.ElapsedMilliseconds;
+                    }
+
+                    result.Status = window.StatusSnapshot;
+                    window.StopRecorderPreviewForTest();
+                    await Task.Delay(800);
+
+                    var files = Directory.Exists(root)
+                        ? Directory.GetFiles(root, "*.*", SearchOption.AllDirectories)
+                            .Where(f => f.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+                                        f.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase))
+                            .Select(f => new FileInfo(f))
+                            .OrderByDescending(f => f.LastWriteTime)
+                            .ToList()
+                        : [];
+                    var latest = files.FirstOrDefault();
+                    if (latest is not null)
+                    {
+                        result.File = latest.FullName;
+                        result.FileBytes = latest.Length;
+                    }
+                }
+
+                result.Ok = result.Selected && result.Started && result.Stopped && result.AutoStopped &&
+                            result.FileBytes > 10_000;
+                File.WriteAllText(outputPath, JsonSerializer.Serialize(result,
+                    new JsonSerializerOptions { WriteIndented = true }));
+
+                code = result.Ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                WriteCrash(ex, "autorecordlive");
+                try
+                {
+                    File.WriteAllText(outputPath, JsonSerializer.Serialize(new
+                    {
+                        ok = false,
+                        error = ex.ToString()
+                    }, new JsonSerializerOptions { WriteIndented = true }));
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+            finally
+            {
+                SettingsStore.Save(original);
+            }
+
+            Shutdown(code);
+        });
+    }
+
+    private sealed class AutoRecordLiveResult
+    {
+        public bool Ok { get; set; }
+        public bool Selected { get; set; }
+        public bool Started { get; set; }
+        public long StartMs { get; set; }
+        public bool Stopped { get; set; }
+        public bool AutoStopped { get; set; }
+        public long StopMs { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string File { get; set; } = string.Empty;
+        public long FileBytes { get; set; }
     }
 
     private void RunRecordingSelfTest(string[] args)
@@ -1918,30 +2224,55 @@ public partial class App : Application
         var index = Array.IndexOf(args, "--winshow");
         var title = index + 1 < args.Length ? args[index + 1] : "RocoRecorder Target Window";
         var seconds = index + 2 < args.Length && int.TryParse(args[index + 2], out var parsed) ? parsed : 60;
+        var startImage = index + 3 < args.Length && File.Exists(args[index + 3]) ? args[index + 3] : null;
+        var switchSeconds = index + 4 < args.Length && int.TryParse(args[index + 4], out var switchParsed)
+            ? switchParsed
+            : 0;
+        var endImage = index + 5 < args.Length && File.Exists(args[index + 5]) ? args[index + 5] : null;
 
         Dispatcher.InvokeAsync(async () =>
         {
+            var image = new Image
+            {
+                Stretch = Stretch.UniformToFill,
+                Source = startImage is null ? null : LoadImageSource(startImage),
+            };
             var window = new Window
             {
                 Title = title,
-                Width = 480,
-                Height = 360,
+                Width = startImage is null ? 480 : 854,
+                Height = startImage is null ? 360 : 480,
                 Left = 120,
                 Top = 120,
                 WindowStyle = WindowStyle.None,
                 Background = new System.Windows.Media.SolidColorBrush(
                     System.Windows.Media.Color.FromRgb(0x1E, 0x2A, 0x4A)),
-                Content = new System.Windows.Controls.TextBlock
-                {
-                    Text = title,
-                    FontSize = 28,
-                    Foreground = System.Windows.Media.Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
+                Content = startImage is null
+                    ? new TextBlock
+                    {
+                        Text = title,
+                        FontSize = 28,
+                        Foreground = System.Windows.Media.Brushes.White,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    }
+                    : image,
             };
             window.Show();
-            await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 3600)));
+
+            if (startImage is not null && endImage is not null && switchSeconds > 0)
+            {
+                var firstLeg = Math.Clamp(switchSeconds, 2, Math.Max(2, seconds - 2));
+                await Task.Delay(TimeSpan.FromSeconds(firstLeg));
+                image.Source = LoadImageSource(endImage);
+                CaptureLog.Write("winshow switched to end image");
+                await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, seconds - firstLeg)));
+            }
+            else
+            {
+                await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 3600)));
+            }
+
             Shutdown(0);
         });
     }

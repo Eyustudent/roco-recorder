@@ -37,8 +37,16 @@ public partial class RecorderView : UserControl
     private bool _countdownActive;
     private int _diskTicks;
 
+    private readonly AutoRecordStateMachine _autoRecordState = new();
+    private readonly DispatcherTimer _autoStopTimer;
+    private AutoRecordDetector? _autoRecordDetector;
+    private bool _autoStopPending;
+
     public event Action<bool>? PreviewStateChanged;
     public event Action<bool>? RecordingStateChanged;
+
+    /// <summary>端到端自检用：本次预览内是否真的检测到“我方战况”并自动停止。</summary>
+    public bool AutoStopTriggeredForTest { get; private set; }
 
     /// <summary>托盘气泡通知（由 TrayIcon 订阅）。</summary>
     public event Action<string, string>? NotifyRequested;
@@ -58,6 +66,24 @@ public partial class RecorderView : UserControl
             _framesThisSecond = 0;
         };
         _fpsTimer.Start();
+
+        _autoStopTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _autoStopTimer.Tick += (_, _) =>
+        {
+            _autoStopTimer.Stop();
+            if (!_autoStopPending)
+            {
+                return;
+            }
+
+            _autoStopPending = false;
+            if (_recording || _startingRecord || _recordingPending)
+            {
+                AutoStopTriggeredForTest = true;
+                StatusText.Text = "已检测到「我方战况」，正在自动停止并保存…";
+                StopRecording();
+            }
+        };
 
         _recordTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _recordTimer.Tick += (_, _) =>
@@ -209,6 +235,28 @@ public partial class RecorderView : UserControl
 
     public int ScreenCount => ScreenCombo.Items.Count;
 
+    /// <summary>测试用：按标题片段选择窗口并刷新列表。</summary>
+    public bool SelectWindowForTest(string titlePart)
+    {
+        RefreshWindows();
+        var index = WindowCombo.Items
+            .Cast<WindowInfo>()
+            .Select((w, i) => (w, i))
+            .Where(p => p.w.Title.Contains(titlePart, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.i)
+            .DefaultIfEmpty(-1)
+            .First();
+        if (index < 0)
+        {
+            return false;
+        }
+
+        WindowCombo.SelectedIndex = index;
+        return true;
+    }
+
+    public void StartPreviewForTest() => StartPreview();
+
     /// <summary>测试用：切换到整屏模式（等同于勾选“录全屏”）。</summary>
     public void UseScreenModeForTest(bool enabled) => ScreenCheck.IsChecked = enabled;
 
@@ -318,24 +366,22 @@ public partial class RecorderView : UserControl
 
     private void RefreshWindows()
     {
-        var windows = WindowEnumerator.List();
+        var windows = WindowEnumerator.List().ToList();
         WindowCombo.ItemsSource = windows;
         WindowCombo.DisplayMemberPath = nameof(WindowInfo.Display);
 
-        var selectedIndex = windows
-            .Select((w, i) => (w, i))
-            .Where(p => p.w.Title == _settings.LastWindowTitle)
-            .Select(p => p.i)
-            .DefaultIfEmpty(-1)
-            .First();
+        var sameTitle = windows
+            .Where(w => w.Title == _settings.LastWindowTitle)
+            .ToList();
+        var selected = sameTitle.FirstOrDefault(w =>
+                           !string.IsNullOrEmpty(_settings.LastWindowProcess) &&
+                           string.Equals(w.ProcessName, _settings.LastWindowProcess, StringComparison.OrdinalIgnoreCase))
+                       ?? sameTitle.OrderByDescending(w => (long)w.Width * w.Height).FirstOrDefault()
+                       ?? windows.FirstOrDefault();
 
-        if (selectedIndex >= 0)
+        if (selected is not null)
         {
-            WindowCombo.SelectedIndex = selectedIndex;
-        }
-        else if (windows.Count > 0)
-        {
-            WindowCombo.SelectedIndex = 0;
+            WindowCombo.SelectedIndex = windows.IndexOf(selected);
         }
     }
 
@@ -351,6 +397,7 @@ public partial class RecorderView : UserControl
         if (WindowCombo.SelectedItem is WindowInfo info && !string.IsNullOrWhiteSpace(info.Title))
         {
             _settings.LastWindowTitle = info.Title;
+            _settings.LastWindowProcess = info.ProcessName;
             SettingsStore.Save(_settings);
         }
     }
@@ -455,6 +502,7 @@ public partial class RecorderView : UserControl
         var recorder = _recorder;
         if (recorder is null)
         {
+            _autoRecordState.OnRecordingStopped(DateTime.Now);
             ResetRecordUi();
             return;
         }
@@ -486,6 +534,9 @@ public partial class RecorderView : UserControl
         {
             _recordFinishing = false;
             _stopTask = null;
+            _autoStopTimer.Stop();
+            _autoStopPending = false;
+            _autoRecordState.OnRecordingStopped(DateTime.Now);
             ResetRecordUi();
         }
     }
@@ -505,6 +556,7 @@ public partial class RecorderView : UserControl
             if (_recordTarget is { IsScreen: false } recorded)
             {
                 _settings.LastWindowTitle = recorded.Title;
+                _settings.LastWindowProcess = recorded.ProcessName;
                 SettingsStore.Save(_settings);
             }
 
@@ -549,6 +601,7 @@ public partial class RecorderView : UserControl
         if (ffmpeg is null)
         {
             StatusText.Text = "未找到 ffmpeg，无法录制";
+            _autoRecordState.OnRecordingStopped(DateTime.Now);
             ResetRecordUi();
             return;
         }
@@ -598,6 +651,7 @@ public partial class RecorderView : UserControl
             try { recorder.Dispose(); } catch { /* ignored */ }
             StatusText.Text = "启动录制失败：" + ex.Message;
             CaptureLog.Write("recorder start exception: " + ex);
+            _autoRecordState.OnRecordingStopped(DateTime.Now);
             ResetRecordUi();
             return;
         }
@@ -614,6 +668,7 @@ public partial class RecorderView : UserControl
 
         _recording = true;
         _recordStartedAt = DateTime.Now;
+        _autoRecordState.OnRecordingStarted(_recordStartedAt);
         _recordAudioLabel = recorder.AudioEnabled ? "音频 ✓" : "音频 ×";
         StatusText.Text = $"● 录制中（{mode.ToUpperInvariant()} {fps}fps / {recorder.AudioDescription}）：{target.Title}";
         RecordText.Text = $"● REC 00:00 · {_recordAudioLabel}";
@@ -644,6 +699,83 @@ public partial class RecorderView : UserControl
         else
         {
             StopPreview();
+        }
+    }
+
+    /// <summary>开始预览后启用 OCR 自动录制；返回追加到状态栏的提示。</summary>
+    private string StartAutoRecordWatch()
+    {
+        StopAutoRecordWatch();
+        AutoStopTriggeredForTest = false;
+
+        var detector = new AutoRecordDetector();
+        if (!detector.IsAvailable)
+        {
+            detector.Dispose();
+            CaptureLog.Write("auto-record unavailable: " + (detector.UnavailableReason ?? "unknown"));
+            return " · 自动录制不可用（缺中文 OCR 语言包）";
+        }
+
+        _autoRecordDetector = detector;
+        detector.TriggerDetected += OnAutoRecordTrigger;
+        detector.Start();
+        CaptureLog.Write("auto-record armed");
+        return " · 自动录制待命";
+    }
+
+    private void StopAutoRecordWatch()
+    {
+        _autoStopTimer.Stop();
+        _autoStopPending = false;
+
+        var detector = _autoRecordDetector;
+        _autoRecordDetector = null;
+        if (detector is not null)
+        {
+            detector.TriggerDetected -= OnAutoRecordTrigger;
+            detector.Stop();
+            detector.Dispose();
+        }
+
+        _autoRecordState.OnPreviewStopped();
+    }
+
+    private void OnAutoRecordTrigger(AutoRecordTrigger trigger)
+    {
+        Dispatcher.BeginInvoke(new Action(() => HandleAutoRecordTrigger(trigger)));
+    }
+
+    private void HandleAutoRecordTrigger(AutoRecordTrigger trigger)
+    {
+        if (_autoRecordDetector is null)
+        {
+            return;
+        }
+
+        var busy = _startingRecord || _recordFinishing || _recordingPending || _countdownActive;
+        var action = _autoRecordState.OnTrigger(trigger, _recording, busy, DateTime.Now);
+        if (action == AutoRecordAction.Start)
+        {
+            var target = CurrentTarget();
+            if (target is null)
+            {
+                _autoRecordState.OnRecordingStopped(DateTime.Now);
+                return;
+            }
+
+            StatusText.Text = "检测到「确认首发」，自动开始录制…";
+            CaptureLog.Write("auto-record: confirm first detected");
+            AutoStopTriggeredForTest = false;
+            StartRecordingCore(target);
+        }
+        else if (action == AutoRecordAction.Stop)
+        {
+            AutoStopTriggeredForTest = true;
+            _autoStopPending = true;
+            _autoStopTimer.Stop();
+            _autoStopTimer.Start();
+            StatusText.Text = "检测到「我方战况」，3 秒后自动停止并保存…";
+            CaptureLog.Write("auto-record: battle result detected");
         }
     }
 
@@ -715,6 +847,7 @@ public partial class RecorderView : UserControl
             PreviewBtn.Content = "停止预览";
             ApplyCapturePrivacy(ScreenMode ? screen!.Handle : window!.Handle);
             PreviewStateChanged?.Invoke(true);
+            StatusText.Text += StartAutoRecordWatch();
         }
         catch (Exception ex)
         {
@@ -790,6 +923,7 @@ public partial class RecorderView : UserControl
 
         // 直接在捕获线程入队，避免 UI 线程忙时把 60fps 帧堵在 Dispatcher 里导致大量丢帧。
         _recorder?.WriteFrame(frame);
+        _autoRecordDetector?.Submit(frame);
 
         Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() =>
         {
@@ -823,6 +957,8 @@ public partial class RecorderView : UserControl
 
     public void StopPreview()
     {
+        StopAutoRecordWatch();
+
         // 停止预览会断掉帧源；若仍在录制，先收尾，避免 MKV 里出现长静帧。
         if (_recording || _startingRecord)
         {

@@ -12,6 +12,9 @@ public sealed class AppSettings
 
     public string LastWindowTitle { get; set; } = string.Empty;
 
+    /// <summary>配合标题使用，区分同名的启动器与游戏窗口。</summary>
+    public string LastWindowProcess { get; set; } = string.Empty;
+
     public bool CaptureCursor { get; set; } = true;
 
     /// <summary>录制时是否采集系统声音（WASAPI loopback）。</summary>

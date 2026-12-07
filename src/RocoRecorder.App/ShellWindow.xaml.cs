@@ -216,6 +216,14 @@ public partial class ShellWindow : Window
 
     public void UseScreenModeForTest(bool enabled) => Recorder.UseScreenModeForTest(enabled);
 
+    public bool SelectRecorderWindowForTest(string titlePart) => Recorder.SelectWindowForTest(titlePart);
+
+    public bool RecorderAutoStopTriggeredForTest => Recorder.AutoStopTriggeredForTest;
+
+    public void StartRecorderPreviewForTest() => Recorder.StartPreviewForTest();
+
+    public void StopRecorderPreviewForTest() => Recorder.StopPreview();
+
     public string ScreenCheckForegroundForTest => Recorder.ScreenCheckForegroundForTest;
 
     public bool RecordingActive => Recorder.RecordingActive;
