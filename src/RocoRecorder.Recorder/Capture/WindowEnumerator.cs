@@ -85,30 +85,7 @@ public static class WindowEnumerator
             .ToList();
     }
 
-    /// <summary>
-    /// 取消最小化，但强制回到普通窗口尺寸，且不激活窗口。
-    /// 直接用 SW_RESTORE 时，如果窗口最小化前是最大化状态，会恢复成最大化。
-    /// </summary>
-    public static bool Restore(WindowInfo window)
-    {
-        var placement = new NativeMethods.WindowPlacement
-        {
-            Length = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.WindowPlacement>(),
-        };
-
-        if (NativeMethods.GetWindowPlacement(window.Handle, ref placement))
-        {
-            const int swShowNoActivate = 4;
-            placement.ShowCmd = swShowNoActivate;
-            if (NativeMethods.SetWindowPlacement(window.Handle, ref placement))
-            {
-                return true;
-            }
-        }
-
-        // 兜底：只显示，不激活；仍比 SW_RESTORE 更不容易触发“最大化恢复”。
-        return NativeMethods.ShowWindow(window.Handle, 4);
-    }
+    public static bool Restore(WindowInfo window) => NativeMethods.ShowWindow(window.Handle, 9);
 
     private static string GetProcessName(uint pid)
     {

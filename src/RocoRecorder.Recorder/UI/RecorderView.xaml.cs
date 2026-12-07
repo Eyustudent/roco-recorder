@@ -7,7 +7,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RocoRecorder.Capture;
-using RocoRecorder.Interop;
 using RocoRecorder.Settings;
 
 namespace RocoRecorder.UI;
@@ -35,6 +34,7 @@ public partial class RecorderView : UserControl
     private readonly DispatcherTimer _recordTimer;
 
     private RecordingIndicator? _indicator;
+    private PreviewBorderWindow? _previewBorder;
     private bool _countdownActive;
     private int _diskTicks;
 
@@ -809,20 +809,10 @@ public partial class RecorderView : UserControl
 
         if (!ScreenMode && window!.IsMinimized)
         {
-            // 最小化窗口恢复为普通窗口，但不激活、不抢焦点；仍会从任务栏出现。
-            if (!WindowEnumerator.Restore(window))
-            {
-                StatusText.Text = "无法还原目标窗口，请手动还原后再开始预览";
-                return;
-            }
-
+            // 最小化窗口也能出现在列表里；开始预览时自动还原，避免捕获黑屏。
+            WindowEnumerator.Restore(window);
             Thread.Sleep(300);
             window = SelectedWindow ?? window;
-            if (NativeMethods.IsIconic(window.Handle))
-            {
-                StatusText.Text = "目标窗口仍在最小化，请手动还原后再开始预览";
-                return;
-            }
         }
 
         if (!WgcCapture.IsSupported)
@@ -846,6 +836,12 @@ public partial class RecorderView : UserControl
             else
             {
                 _capture.Start(window!.Handle);
+                // 关闭系统的黄色捕获提示框，改用更淡的自绘框。
+                _previewBorder?.Close();
+                _previewBorder = new PreviewBorderWindow(window.Handle);
+                _previewBorder.Show();
+                CaptureLog.Write($"preview border shown hwnd=0x{window.Handle.ToInt64():X} " +
+                                 $"overlay=0x{new WindowInteropHelper(_previewBorder).Handle.ToInt64():X}");
             }
 
             var integrity = Interop.NativeMethods.GetIntegrityLevel();
@@ -997,6 +993,9 @@ public partial class RecorderView : UserControl
 
         _recordingPending = false;
 
+        try { _previewBorder?.Close(); } catch { /* ignored */ }
+        _previewBorder = null;
+
         var capture = _capture;
         _capture = null;
         if (capture is not null)
@@ -1025,6 +1024,9 @@ public partial class RecorderView : UserControl
         // 退出前同步等待录制收尾（remux 可能要几秒），避免进程退出杀掉 ffmpeg 留下半截 MP4。
         _closeRequested = true;
         _recordingPending = false;
+
+        try { _previewBorder?.Close(); } catch { /* ignored */ }
+        _previewBorder = null;
 
         try
         {

@@ -73,23 +73,6 @@ public static class NativeMethods
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct WindowPlacement
-    {
-        public int Length;
-        public int Flags;
-        public int ShowCmd;
-        public Point MinPosition;
-        public Point MaxPosition;
-        public Rect NormalPosition;
-    }
-
-    [DllImport("user32.dll")]
-    public static extern bool GetWindowPlacement(IntPtr hWnd, ref WindowPlacement placement);
-
-    [DllImport("user32.dll")]
-    public static extern bool SetWindowPlacement(IntPtr hWnd, ref WindowPlacement placement);
-
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out Rect lpRect);
 
@@ -98,6 +81,12 @@ public static class NativeMethods
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hWnd);
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);

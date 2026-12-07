@@ -163,6 +163,17 @@ public sealed class WgcCapture : IDisposable
 
         _session = _pool.CreateCaptureSession(_item);
         _session.IsCursorCaptureEnabled = true;
+        // Windows 11 的捕获提示框是系统黄色高亮，没有颜色接口；能关就关，
+        // 由 RecorderView 画一圈淡金色框代替。旧系统没有该属性时忽略。
+        try
+        {
+            var borderProperty = _session.GetType().GetProperty("IsBorderRequired");
+            borderProperty?.SetValue(_session, false);
+        }
+        catch
+        {
+            // ignored
+        }
         _session.StartCapture();
         _running = true;
     }
