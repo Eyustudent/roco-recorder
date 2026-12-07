@@ -366,26 +366,37 @@ public partial class RecorderView : UserControl
 
     private void RefreshWindows()
     {
+        var previous = WindowCombo.SelectedItem as WindowInfo;
         var windows = WindowEnumerator.List().ToList();
-        WindowCombo.ItemsSource = windows;
         WindowCombo.DisplayMemberPath = nameof(WindowInfo.Display);
+        WindowCombo.ItemsSource = windows;
 
         var sameTitle = windows
             .Where(w => w.Title == _settings.LastWindowTitle)
             .ToList();
-        var selected = sameTitle.FirstOrDefault(w =>
-                           !string.IsNullOrEmpty(_settings.LastWindowProcess) &&
-                           string.Equals(w.ProcessName, _settings.LastWindowProcess, StringComparison.OrdinalIgnoreCase))
-                       ?? sameTitle.OrderByDescending(w => (long)w.Width * w.Height).FirstOrDefault()
-                       ?? windows.FirstOrDefault();
+        var selected = previous is not null
+                ? windows.FirstOrDefault(w => w.Handle == previous.Handle)
+                : null;
+        selected ??= sameTitle.FirstOrDefault(w =>
+                         !string.IsNullOrEmpty(_settings.LastWindowProcess) &&
+                         string.Equals(w.ProcessName, _settings.LastWindowProcess, StringComparison.OrdinalIgnoreCase))
+                     ?? sameTitle.OrderByDescending(w => (long)w.Width * w.Height).FirstOrDefault()
+                     ?? windows.FirstOrDefault();
 
-        if (selected is not null)
-        {
-            WindowCombo.SelectedIndex = windows.IndexOf(selected);
-        }
+        WindowCombo.SelectedIndex = selected is null ? -1 : windows.IndexOf(selected);
+        WindowCombo.ToolTip = windows.Count == 0
+            ? "没有找到可用窗口。请确认游戏已启动；若游戏以管理员运行，录制器也需要管理员权限。"
+            : $"共 {windows.Count} 个窗口" +
+              (windows.Any(w => w.IsMinimized) ? $"，其中 {windows.Count(w => w.IsMinimized)} 个已最小化" : "");
     }
 
-    private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshWindows();
+    private void OnRefreshClick(object sender, RoutedEventArgs e)
+    {
+        RefreshWindows();
+        StatusText.Text = WindowCombo.Items.Count == 0
+            ? "未找到可用窗口：请确认游戏已启动；若游戏以管理员运行，请以管理员身份启动录制器"
+            : $"已刷新窗口列表：{WindowCombo.Items.Count} 个";
+    }
 
     private void OnWindowSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -793,6 +804,14 @@ public partial class RecorderView : UserControl
         {
             StatusText.Text = "请先选择目标窗口";
             return;
+        }
+
+        if (!ScreenMode && window!.IsMinimized)
+        {
+            // 最小化窗口也能出现在列表里；开始预览时自动还原，避免捕获黑屏。
+            WindowEnumerator.Restore(window);
+            Thread.Sleep(300);
+            window = SelectedWindow ?? window;
         }
 
         if (!WgcCapture.IsSupported)

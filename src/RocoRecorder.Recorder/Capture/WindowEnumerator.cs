@@ -4,9 +4,9 @@ using RocoRecorder.Interop;
 
 namespace RocoRecorder.Capture;
 
-public sealed record WindowInfo(IntPtr Handle, string Title, string ProcessName, int Width, int Height)
+public sealed record WindowInfo(IntPtr Handle, string Title, string ProcessName, int Width, int Height, bool IsMinimized = false)
 {
-    public string Display => $"{Title}  —  {ProcessName}  ({Width}×{Height})";
+    public string Display => $"{Title}  —  {ProcessName}  ({Width}×{Height})" + (IsMinimized ? "  ·  最小化" : "");
 }
 
 public static class WindowEnumerator
@@ -20,7 +20,8 @@ public static class WindowEnumerator
         {
             try
             {
-                if (!NativeMethods.IsWindowVisible(hWnd) || NativeMethods.IsIconic(hWnd))
+                var minimized = NativeMethods.IsIconic(hWnd);
+                if (!NativeMethods.IsWindowVisible(hWnd) && !minimized)
                 {
                     return true;
                 }
@@ -47,7 +48,14 @@ public static class WindowEnumerator
                     return true;
                 }
 
-                if (!NativeMethods.GetWindowRect(hWnd, out var rect) || rect.Width < 64 || rect.Height < 64)
+                if (!NativeMethods.GetWindowRect(hWnd, out var rect))
+                {
+                    return true;
+                }
+
+                // 最小化窗口的 GetWindowRect 只有任务栏缩略图大小（常见 158×26），
+                // 不能用高度过滤，否则游戏/启动器会从列表里消失。
+                if (minimized ? rect.Width < 64 : (rect.Width < 64 || rect.Height < 64))
                 {
                     return true;
                 }
@@ -60,7 +68,7 @@ public static class WindowEnumerator
                     return true;
                 }
 
-                result.Add(new WindowInfo(hWnd, text, GetProcessName(pid), rect.Width, rect.Height));
+                result.Add(new WindowInfo(hWnd, text, GetProcessName(pid), rect.Width, rect.Height, minimized));
             }
             catch
             {
@@ -71,10 +79,13 @@ public static class WindowEnumerator
         }, IntPtr.Zero);
 
         return result
-            .OrderBy(w => w.ProcessName, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(w => w.IsMinimized)
+            .ThenBy(w => w.ProcessName, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(w => w.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    public static bool Restore(WindowInfo window) => NativeMethods.ShowWindow(window.Handle, 9);
 
     private static string GetProcessName(uint pid)
     {
